@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root_dir=${AGRIDO_ROOT:-/opt/agrido-infra}
+env_file=${AGRIDO_ENV_FILE:-$root_dir/.env}
+[[ $# == 1 ]] || { echo 'Usage: deploy.sh /absolute/path/to/release.env' >&2; exit 1; }
+release=$(realpath "$1")
+cd "$root_dir"
+node scripts/validate-release.mjs "$release"
+exec 9> .deploy.lock
+flock -n 9 || { echo 'Another deployment is running' >&2; exit 1; }
+compose(){ docker compose --env-file "$env_file" --env-file "$release" -f compose.yaml "$@"; }
+previous=$root_dir/.release.env
+changed=false
+rollback(){
+ status=$?;trap - EXIT
+ if (( status != 0 )) && [[ $changed == true && -f $previous ]]; then
+  echo 'Restoring previous application images; database migrations are not reversed.' >&2
+  docker compose --env-file "$env_file" --env-file "$previous" -f compose.yaml up -d --wait --wait-timeout 180 web api worker caddy || true
+ fi
+ exit "$status"
+}
+trap rollback EXIT
+compose config --quiet
+compose pull web api worker migrator
+compose up -d --wait --wait-timeout 120 postgres redis
+# Back up against the active release, or candidate pins for an initial empty DB.
+backup_release=$release
+[[ ! -f $previous ]] || backup_release=$previous
+AGRIDO_RELEASE_FILE="$backup_release" bash scripts/backup.sh
+compose run --rm migrator
+changed=true
+compose up -d --wait --wait-timeout 180 web api worker caddy
+domain=$(sed -n 's/^AGRIDO_DOMAIN=//p' "$env_file" | tail -1)
+curl --fail --silent --show-error --max-time 20 "https://$domain/api/v1/health/ready" >/dev/null
+if [[ $release != "$previous" ]]; then
+ [[ ! -f $previous ]] || cp "$previous" .release.previous.env
+ cp "$release" .release.pending.env
+ chmod 0600 .release.pending.env
+ mv .release.pending.env "$previous"
+fi
+trap - EXIT
+echo 'Release deployed and readiness verified.'

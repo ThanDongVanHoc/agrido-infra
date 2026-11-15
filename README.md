@@ -1,0 +1,49 @@
+# agrido-infra
+
+Cấu hình triển khai của [agrido-web](https://github.com/ThanDongVanHoc/agrido-web) và [agrido-backend](https://github.com/ThanDongVanHoc/agrido-backend). Repo này tiêu thụ Docker images, không build source ứng dụng.
+
+## Cấu trúc
+
+```text
+compose.yaml             Caddy, web, API, worker, migrator, PostgreSQL, Redis
+caddy/                   HTTPS và reverse proxy
+releases/                Mẫu manifest: web SHA riêng, backend SHA chung
+scripts/                 Provision secrets, validate, deploy, backup, restore
+tests/                   Release validation và deploy rollback
+.github/workflows/       CI và deploy thủ công theo GitHub environment
+```
+
+Database/Redis/API/worker không publish host ports. Caddy là điểm vào HTTP/HTTPS; network dữ liệu nội bộ. Container có healthcheck, giới hạn CPU/RAM/pids và log rotation. Persistent volumes giữ dữ liệu qua rollout; backup ngoài VPS dùng restic.
+
+## Chuẩn bị host
+
+Host cần Docker Compose, Node.js 24, Git, curl, flock, openssl, restic và Python 3. Checkout repo này ở `/opt/agrido-infra`. Dùng tài khoản vận hành có quyền Docker; không dùng tài khoản developer cho deploy.
+
+Copy `.env.example` thành `.env`, đặt domain và đường dẫn data/secrets đúng host, rồi chạy `sudo bash scripts/provision-vps.sh` với các biến AGRIDO_SECRETS_DIR/AGRIDO_AUDIO_DIR/AGRIDO_RAW_DIR trùng `.env`. Script mặc định UID/GID 1000; kiểm tra tài khoản vận hành trước khi chạy. Trỏ DNS về host, cho phép 22/80/443 và đăng nhập GHCR với quyền đọc packages của hai repo ứng dụng. Giữ credentials trong credential store của operator.
+
+Cấu hình `/etc/agrido/backup.env` do operator sở hữu với `RESTIC_REPOSITORY` và `RESTIC_PASSWORD_FILE`; khởi tạo repository restic ngoài VPS trước rollout. Không commit file này. Script backup phải thành công trước migration. Thiết lập lịch backup riêng bằng systemd timer hoặc công cụ vận hành, theo dõi kết quả và diễn tập restore trên staging; bản nền chưa bật lịch trên VPS thực tế.
+
+## Phát hành một phiên bản
+
+1. CI web và backend phải thành công ở đúng commit.
+2. Chạy Publish tested images tại mỗi repo. Grant package-read cho host/deployment account; các repo mới đều private.
+3. Copy `releases/example.env` sang file release mới; thay SHA zero bằng commit thực đã publish. API/worker/migrator phải cùng SHA backend; web có SHA độc lập.
+4. `node scripts/validate-release.mjs /path/to/release.env`.
+5. Trên host: `AGRIDO_ROOT=/opt/agrido-infra bash scripts/deploy.sh /path/to/release.env`.
+
+Script pull image, khởi động dependency, backup, migrate, rollout và kiểm tra HTTPS readiness. Sau khi thành công, `.release.env` là bộ pins đang chạy; `.release.previous.env` giữ bộ pins trước. Khi rollout lỗi, script thử khôi phục image ứng dụng trước đó. Database migration không tự đảo ngược: thiết kế migration tương thích trước/sau và dùng restore staging khi cần.
+
+`restore-staging.sh` yêu cầu marker `.staging-only`, root staging riêng, bộ release `.release.env` và snapshot restic được chỉ định. Không chạy restore drill lên production. Restore dừng ứng dụng staging, phục hồi DB/media rồi kiểm tra lại; vận hành cần quyết định release tương thích snapshot.
+
+## CI và CD
+
+```sh
+npm ci
+npm test
+npm run validate
+docker compose --env-file .env.example --env-file releases/example.env config --quiet
+```
+
+CI kiểm tra release pins, Compose, shell scripts và cấu hình Caddy. Workflow Deploy release chỉ chạy bằng workflow_dispatch. Tạo GitHub environments `staging` và `production`, cấu hình review theo quy trình nhóm và cung cấp secrets DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS. Host cần read-only deploy key cho repo infrastructure. Hai input SHA phải trỏ tới images đã publish; host không build ứng dụng.
+
+Việc push source không tự deploy. Bản nền không thay đổi VPS đang chạy, DNS, dữ liệu hay secrets hiện có. Khi chuyển host từ monorepo cũ, lập mapping volume/network/domain trước và kiểm tra trên staging; không chạy Compose mới lên cùng dữ liệu bằng cách đoán tên volume.

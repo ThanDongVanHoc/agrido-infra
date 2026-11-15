@@ -1,0 +1,226 @@
+name: ${AGRIDO_PROJECT_NAME:-agrido-prod}
+
+x-logging: &default-logging
+  driver: json-file
+  options: { max-size: '20m', max-file: '5' }
+
+services:
+  caddy:
+    image: caddy:2.10
+    init: true
+    environment:
+      AGRIDO_DOMAIN: ${AGRIDO_DOMAIN:?Set AGRIDO_DOMAIN}
+    ports:
+      - '${AGRIDO_HTTP_BIND:-80}:80'
+      - '${AGRIDO_HTTPS_BIND:-443}:443'
+    networks: [edge_net, app_net]
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${AGRIDO_AUDIO_DIR:?Set AGRIDO_AUDIO_DIR}/published:/srv/audio/published:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web: { condition: service_healthy }
+      api: { condition: service_healthy }
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 128
+    logging: *default-logging
+    restart: unless-stopped
+
+  web:
+    image: ${WEB_IMAGE:?Set WEB_IMAGE}
+    init: true
+    networks: [app_net]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    mem_limit: 384m
+    cpus: 0.5
+    pids_limit: 256
+    logging: *default-logging
+    restart: unless-stopped
+
+  api:
+    image: ${API_IMAGE:?Set API_IMAGE}
+    init: true
+    environment:
+      API_PORT: '4000'
+      NODE_ENV: production
+      READ_MODEL: database
+      JWT_ACCESS_SECRET_FILE: /run/secrets/jwt_access_secret
+      DB_HOST: postgres
+      DB_USER: agrido
+      DB_NAME: agrido
+      DB_PASSWORD_FILE: /run/secrets/postgres_password
+      REDIS_HOST: redis
+      REDIS_PASSWORD_FILE: /run/secrets/redis_password
+      AUDIO_PUBLISHED_DIR: /srv/audio/published
+    secrets: [postgres_password, redis_password, jwt_access_secret]
+    networks: [app_net, data_net]
+    volumes:
+      - ${AGRIDO_AUDIO_DIR:?Set AGRIDO_AUDIO_DIR}/published:/srv/audio/published:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    mem_limit: 512m
+    cpus: 0.75
+    pids_limit: 256
+    logging: *default-logging
+    restart: unless-stopped
+
+  worker:
+    image: ${WORKER_IMAGE:?Set WORKER_IMAGE}
+    init: true
+    environment:
+      DB_HOST: postgres
+      DB_USER: agrido
+      DB_NAME: agrido
+      DB_PASSWORD_FILE: /run/secrets/postgres_password
+      REDIS_HOST: redis
+      REDIS_PASSWORD_FILE: /run/secrets/redis_password
+      AUDIO_STORAGE_ROOT: /srv/audio
+      RAW_SNAPSHOT_ROOT: /srv/raw
+    secrets: [postgres_password, redis_password]
+    # Smoke worker only. Provider calls require a reviewed egress path; crawler uses a separate fetcher.
+    networks: [data_net]
+    volumes:
+      - ${AGRIDO_AUDIO_DIR:?Set AGRIDO_AUDIO_DIR}:/srv/audio
+      - ${AGRIDO_RAW_DIR:?Set AGRIDO_RAW_DIR}:/srv/raw
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    stop_signal: SIGTERM
+    stop_grace_period: 60s
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "const fs=require('fs');try{const t=Number(fs.readFileSync('/tmp/agrido-worker-heartbeat','utf8'));process.exit(Date.now()-t<45000?0:1)}catch{process.exit(1)}",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    mem_limit: 640m
+    cpus: 0.75
+    pids_limit: 256
+    logging: *default-logging
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: agrido
+      POSTGRES_DB: agrido
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    networks: [data_net]
+    volumes: [pg_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 768m
+    cpus: 0.5
+    pids_limit: 256
+    logging: *default-logging
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--maxmemory',
+        '128mb',
+        '--maxmemory-policy',
+        'noeviction',
+        '--aclfile',
+        '/run/secrets/redis_acl',
+      ]
+    secrets: [redis_acl, redis_password]
+    networks: [data_net]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'REDISCLI_AUTH=$$(cat /run/secrets/redis_password) redis-cli ping | grep -qx PONG',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+    cpus: 0.25
+    pids_limit: 128
+    logging: *default-logging
+    restart: unless-stopped
+
+  migrator:
+    profiles: [ops]
+    image: ${MIGRATOR_IMAGE:?Set MIGRATOR_IMAGE}
+    command:
+      ['./node_modules/.bin/prisma', 'migrate', 'deploy', '--config', 'database/prisma.config.ts']
+    environment:
+      DB_HOST: postgres
+      DB_USER: agrido
+      DB_NAME: agrido
+      DB_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    networks: [data_net]
+    depends_on:
+      postgres: { condition: service_healthy }
+    mem_limit: 384m
+    cpus: 0.5
+    pids_limit: 256
+    logging: *default-logging
+    restart: 'no'
+
+networks:
+  edge_net: {}
+  app_net: { internal: true }
+  data_net: { internal: true }
+
+volumes:
+  pg_data: {}
+  redis_data: {}
+  caddy_data: {}
+  caddy_config: {}
+
+secrets:
+  postgres_password:
+    file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/postgres_password
+  redis_password:
+    file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/redis_password
+  redis_acl:
+    file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/redis_acl
+
+  jwt_access_secret:
+    file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/jwt_access_secret

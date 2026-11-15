@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-integration
+.next
+package-lock.json
+database/prisma/generated
+src/lib/api/schema.d.ts
+public
+src/assets
+playwright-report
+test-results
+contracts/openapi.json

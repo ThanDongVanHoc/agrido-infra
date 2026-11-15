@@ -1,0 +1,53 @@
+name: Deploy release
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [staging, production]
+        default: staging
+      web_sha:
+        description: Tested and published web commit SHA
+        required: true
+      backend_sha:
+        description: Tested and published backend commit SHA
+        required: true
+permissions: { contents: read }
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - name: Prepare pinned release
+        env:
+          WEB_SHA: ${{ inputs.web_sha }}
+          BACKEND_SHA: ${{ inputs.backend_sha }}
+        run: |
+          [[ "$WEB_SHA" =~ ^[0-9a-f]{40}$ && "$BACKEND_SHA" =~ ^[0-9a-f]{40}$ ]]
+          printf 'WEB_IMAGE=ghcr.io/thandongvanhoc/agrido-web:sha-%s\nAPI_IMAGE=ghcr.io/thandongvanhoc/agrido-backend-api:sha-%s\nWORKER_IMAGE=ghcr.io/thandongvanhoc/agrido-backend-worker:sha-%s\nMIGRATOR_IMAGE=ghcr.io/thandongvanhoc/agrido-backend-migrator:sha-%s\n' "$WEB_SHA" "$BACKEND_SHA" "$BACKEND_SHA" "$BACKEND_SHA" > candidate.env
+          node scripts/validate-release.mjs candidate.env
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy ~/.ssh/known_hosts
+      - name: Deploy selected infrastructure and app release
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          INFRA_SHA: ${{ github.sha }}
+        run: |
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" "cd /opt/agrido-infra && git fetch origin && git checkout --detach $INFRA_SHA"
+          scp -i ~/.ssh/deploy -o StrictHostKeyChecking=yes candidate.env "$DEPLOY_USER@$DEPLOY_HOST:/opt/agrido-infra/releases/candidate.env"
+          ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" 'AGRIDO_ROOT=/opt/agrido-infra bash /opt/agrido-infra/scripts/deploy.sh /opt/agrido-infra/releases/candidate.env'

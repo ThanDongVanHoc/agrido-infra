@@ -1,0 +1,18 @@
+{$AGRIDO_DOMAIN} {
+    encode zstd gzip
+
+    handle_path /media/audio/* {
+        root * /srv/audio/published
+        header Cache-Control "no-store, max-age=0"
+        header CDN-Cache-Control "no-store"
+        file_server
+    }
+
+    handle /api/* {
+        reverse_proxy api:4000
+    }
+
+    handle {
+        reverse_proxy web:3000
+    }
+}
