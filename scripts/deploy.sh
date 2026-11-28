@@ -13,9 +13,14 @@ previous=$root_dir/.release.env
 changed=false
 rollback(){
  status=$?;trap - EXIT
- if (( status != 0 )) && [[ $changed == true && -f $previous ]]; then
-  echo 'Restoring previous application images; database migrations are not reversed.' >&2
-  docker compose --env-file "$env_file" --env-file "$previous" -f compose.yaml up -d --wait --wait-timeout 180 web api worker caddy || true
+ if (( status != 0 )) && [[ $changed == true ]]; then
+  if [[ -f $previous ]]; then
+   echo 'Restoring previous application images; database migrations are not reversed.' >&2
+   docker compose --env-file "$env_file" --env-file "$previous" -f compose.yaml up -d --wait --wait-timeout 180 web api worker caddy || true
+  else
+   echo 'Stopping application services after a failed first deployment.' >&2
+   compose stop caddy web api worker || true
+  fi
  fi
  exit "$status"
 }
@@ -31,7 +36,9 @@ compose run --rm migrator
 changed=true
 compose up -d --wait --wait-timeout 180 web api worker caddy
 domain=$(sed -n 's/^AGRIDO_DOMAIN=//p' "$env_file" | tail -1)
-curl --fail --silent --show-error --max-time 20 "https://$domain/api/v1/health/ready" >/dev/null
+for endpoint in /api/v1/health/ready /health; do
+  curl --fail --silent --show-error --max-time 15 --retry 15 --retry-all-errors --retry-delay 5 --retry-max-time 90 "https://$domain$endpoint" >/dev/null
+done
 if [[ $release != "$previous" ]]; then
  [[ ! -f $previous ]] || cp "$previous" .release.previous.env
  cp "$release" .release.pending.env

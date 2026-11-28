@@ -17,7 +17,34 @@ concurrency:
   group: deploy-${{ inputs.environment }}
   cancel-in-progress: false
 jobs:
+  staging:
+    if: inputs.environment == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    permissions: { contents: read, packages: read }
+    steps:
+      - name: Deploy staging over a restricted SSH key
+        env:
+          WEB_SHA: ${{ inputs.web_sha }}
+          BACKEND_SHA: ${{ inputs.backend_sha }}
+          REGISTRY_TOKEN: ${{ github.token }}
+          DEPLOY_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.STAGING_HOST }}
+        run: |
+          set -euo pipefail
+          [[ "$WEB_SHA" =~ ^[0-9a-f]{40}$ && "$BACKEND_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$DEPLOY_HOST" =~ ^[0-9.]+$ && -n "$DEPLOY_KEY" && -n "$KNOWN_HOSTS" ]]
+          ssh_dir=$(mktemp -d)
+          trap 'rm -f "$ssh_dir/deploy" "$ssh_dir/known_hosts"; rmdir "$ssh_dir"' EXIT
+          (umask 077; printf '%s\n' "$DEPLOY_KEY" > "$ssh_dir/deploy"; printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts")
+          printf '%s\n' "$WEB_SHA" "$BACKEND_SHA" "$REGISTRY_TOKEN" |
+            ssh -T -i "$ssh_dir/deploy" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
+              -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+              "agrido-deploy@$DEPLOY_HOST" deploy
   deploy:
+    if: inputs.environment == 'production'
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     steps:

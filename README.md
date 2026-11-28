@@ -47,3 +47,11 @@ docker compose --env-file .env.example --env-file releases/example.env config --
 CI kiểm tra release pins, Compose, shell scripts và cấu hình Caddy. Workflow Deploy release chỉ chạy bằng workflow_dispatch. Tạo GitHub environments `staging` và `production`, cấu hình review theo quy trình nhóm và cung cấp secrets DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS. Host cần read-only deploy key cho repo infrastructure. Hai input SHA phải trỏ tới images đã publish; host không build ứng dụng.
 
 Việc push source không tự deploy. Bản nền không thay đổi VPS đang chạy, DNS, dữ liệu hay secrets hiện có. Khi chuyển host từ monorepo cũ, lập mapping volume/network/domain trước và kiểm tra trên staging; không chạy Compose mới lên cùng dữ liệu bằng cách đoán tên volume.
+
+## Staging với khóa SSH giới hạn
+
+Workflow **Deploy release** với environment staging đọc `STAGING_HOST`, `STAGING_SSH_KEY` và `STAGING_KNOWN_HOSTS` từ GitHub environment staging. Repository infrastructure cần quyền Read cho bốn package GHCR. Tài khoản `agrido-deploy` chỉ thực hiện forced command nhận hai SHA và GitHub token ngắn hạn qua stdin. Nó không có shell tương tác, forwarding hoặc Docker group.
+
+Operator kiểm tra thay đổi hạ tầng trước khi cập nhật bản sao do root sở hữu ở `/opt/agrido-infra`. Chạy `sudo bash scripts/bootstrap-staging-deploy.sh /path/to/key.pub` để cài lệnh deploy và tạo Restic cho dữ liệu staging. Script chỉ chạy khi `.env` dùng project `agrido-staging`. Lần triển khai dùng snapshot đĩa UpCloud và checkpoint Restic mã hóa trên cùng máy. Trước khi dùng production, cấu hình kho Restic ngoài VPS và kiểm tra restore ở môi trường riêng.
+
+Sau khi CI của hai repo ứng dụng thành công, publish các image và dispatch deploy với đúng hai SHA. Workflow kiểm HTTPS cho Web và API, còn Compose chờ Worker báo healthy. Caddy staging trả 404 cho route tệp audio tĩnh cho đến khi API streaming kiểm tra được trạng thái phát hành.
