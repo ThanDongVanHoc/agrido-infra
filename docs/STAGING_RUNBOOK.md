@@ -6,6 +6,10 @@ The staging VPS runs Web, API, Worker, Caddy, PostgreSQL and Redis. A separate C
 
 Publish the tested commits using each application repository's release workflow. Update the four commit-tagged images in `releases/staging.env`. The staging branch deploy workflow verifies the manifest, uses restricted SSH and pulls GHCR images with the short-lived GitHub Actions token. The deploy script backs up the active database and media, applies forward migrations, verifies Web and API readiness and waits for PostgreSQL, Redis and Worker health. Database migrations should remain compatible with the previous images across rollback.
 
+## Separate production stack
+
+On the shared VPS, `scripts/prepare-production.sh agrido.id.vn releases/staging.env` can start an isolated production stack from already pulled, tested release images. It creates a separate database, queue and media directory, and leaves public ingress to the existing edge. Verify provider credentials and backup before adding the production hostname to the edge. `caddy/Caddyfile.shared-edge` uses separate upstreams for staging and production.
+
 ## Backup and restore
 
 The staging timer runs at 19:45 UTC with up to 90 seconds of jitter. It saves a PostgreSQL dump and media archives to the encrypted Restic repository on the VPS. UpCloud also schedules the VPS backup separately. The drill script restores into a temporary PostgreSQL container with no network, extracts both archives and verifies the checksums of READY audio objects. A production release requires an independently managed off-host backup and an external uptime probe.

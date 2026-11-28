@@ -1,0 +1,23 @@
+(agrido_site) {
+    encode zstd gzip
+
+    handle /media/audio/* {
+        respond 404
+    }
+
+    handle /api/* {
+        reverse_proxy {args[0]}
+    }
+
+    handle {
+        reverse_proxy {args[1]}
+    }
+}
+
+{$AGRIDO_DOMAIN} {
+    import agrido_site agrido-staging-api-1:4000 agrido-staging-web-1:3000
+}
+
+{$AGRIDO_PRODUCTION_DOMAIN} {
+    import agrido_site agrido-production-api-1:4000 agrido-production-web-1:3000
+}
