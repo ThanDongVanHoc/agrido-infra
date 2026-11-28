@@ -126,6 +126,7 @@ services:
       AGRIDO_MAIL_FROM: '${AGRIDO_MAIL_FROM:-}'
       AGRIDO_RESEND_API_KEY_FILE: /run/providers/resend_api_key
       OPEN_METEO_API_KEY_FILE: /run/providers/open_meteo_api_key
+      OPEN_METEO_ACCESS_MODE: '${OPEN_METEO_ACCESS_MODE:-}'
     secrets: [postgres_password, redis_password, reset_envelope_key]
     networks:
       data_net: {}
