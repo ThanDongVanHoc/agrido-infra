@@ -38,7 +38,7 @@ docker compose --env-file "$env_file" --env-file "$release_file" -f compose.yaml
 docker compose --env-file "$env_file" --env-file "$release_file" -f compose.yaml exec -T postgres \
   pg_restore --list < "$db_tmp" > /dev/null
 tar -C "$audio_dir" -czf "$audio_tmp" published
-tar -C "$raw_dir" -czf "$raw_tmp" .
+tar --exclude='./test-mail' -C "$raw_dir" -czf "$raw_tmp" .
 mv "$db_tmp" "$backup_dir/db-$stamp.dump"
 mv "$audio_tmp" "$backup_dir/audio-$stamp.tar.gz"
 if [[ -f $raw_tmp ]]; then

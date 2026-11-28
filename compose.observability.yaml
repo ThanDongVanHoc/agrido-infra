@@ -59,7 +59,7 @@ services:
       - ./observability/datasources.yaml:/etc/grafana/provisioning/datasources/agrido.yaml:ro
       - grafana_data:/var/lib/grafana
     secrets: [grafana_password]
-    networks: [internal]
+    networks: [internal, operator]
     mem_limit: 250m
     cpus: 0.35
 
@@ -101,6 +101,7 @@ services:
 networks:
   internal: { internal: true }
   probes: {}
+  operator: {}
 
 volumes: { collector_data: {}, loki_data: {}, grafana_data: {}, prometheus_data: {} }
 secrets:
