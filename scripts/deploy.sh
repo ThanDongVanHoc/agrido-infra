@@ -10,16 +10,23 @@ exec 9> .deploy.lock
 flock -n 9 || { echo 'Another deployment is running' >&2; exit 1; }
 compose(){ docker compose --env-file "$env_file" --env-file "$release" -f compose.yaml "$@"; }
 previous=$root_dir/.release.env
+services=(web api worker caddy)
+shared_edge=${AGRIDO_SHARED_EDGE:-0}
+if [[ $shared_edge == 1 ]]; then
+  grep -qx 'AGRIDO_ENVIRONMENT=production' "$env_file"
+  grep -qx 'AGRIDO_PROJECT_NAME=agrido-production' "$env_file"
+  services=(web api worker)
+fi
 changed=false
 rollback(){
  status=$?;trap - EXIT
  if (( status != 0 )) && [[ $changed == true ]]; then
   if [[ -f $previous ]]; then
    echo 'Restoring previous application images; database migrations are not reversed.' >&2
-   docker compose --env-file "$env_file" --env-file "$previous" -f compose.yaml up -d --wait --wait-timeout 180 web api worker caddy || true
+   docker compose --env-file "$env_file" --env-file "$previous" -f compose.yaml up -d --wait --wait-timeout 180 "${services[@]}" || true
   else
    echo 'Stopping application services after a failed first deployment.' >&2
-   compose stop caddy web api worker || true
+   compose stop "${services[@]}" || true
   fi
  fi
  exit "$status"
@@ -42,13 +49,15 @@ compose up -d --wait --wait-timeout 120 postgres redis
 backup_release=$release
 [[ ! -f $previous ]] || backup_release=$previous
 AGRIDO_RELEASE_FILE="$backup_release" bash scripts/backup.sh
-compose run --rm migrator
+compose run --rm -T migrator
 changed=true
-compose up -d --wait --wait-timeout 180 web api worker caddy
-domain=$(sed -n 's/^AGRIDO_DOMAIN=//p' "$env_file" | tail -1)
-for endpoint in /api/v1/health/ready /health; do
-  curl --fail --silent --show-error --max-time 15 --retry 15 --retry-all-errors --retry-delay 5 --retry-max-time 90 "https://$domain$endpoint" >/dev/null
-done
+compose up -d --wait --wait-timeout 180 "${services[@]}"
+if [[ $shared_edge != 1 || ${AGRIDO_VERIFY_PUBLIC:-0} == 1 ]]; then
+  domain=$(sed -n 's/^AGRIDO_DOMAIN=//p' "$env_file" | tail -1)
+  for endpoint in /api/v1/health/ready /health; do
+    curl --fail --silent --show-error --max-time 15 --retry 15 --retry-all-errors --retry-delay 5 --retry-max-time 90 "https://$domain$endpoint" >/dev/null
+  done
+fi
 if [[ $release != "$previous" ]]; then
  [[ ! -f $previous ]] || cp "$previous" .release.previous.env
  cp "$release" .release.pending.env

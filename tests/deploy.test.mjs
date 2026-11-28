@@ -9,11 +9,14 @@ API_IMAGE=ghcr.io/thandongvanhoc/agrido-backend-api:sha-${sha}
 WORKER_IMAGE=ghcr.io/thandongvanhoc/agrido-backend-worker:sha-${sha}
 MIGRATOR_IMAGE=ghcr.io/thandongvanhoc/agrido-backend-migrator:sha-${sha}
 `;
-for (const fail of [false, true])
+for (const [name, fail, sharedEdge] of [
+  ['successful rollout records new pins', false, false],
+  ['rollout failure restores old pins and application images', true, false],
+  ['shared edge rollout only affects production application containers', false, true],
+  ['shared edge rollback preserves Caddy and restores production application images', true, true],
+])
   test(
-    fail
-      ? 'rollout failure restores old pins and application images'
-      : 'successful rollout records new pins',
+    name,
     { skip: process.platform === 'win32' },
     () => {
       const root = mkdtempSync(path.join(tmpdir(), 'agrido-deploy-test-'));
@@ -22,7 +25,10 @@ for (const fail of [false, true])
         mkdirSync(path.join(root, 'bin'));
         const old = pins('a'.repeat(40)),
           next = pins('b'.repeat(40));
-        writeFileSync(path.join(root, '.env'), 'AGRIDO_DOMAIN=example.test\n');
+        const environment = sharedEdge
+          ? 'AGRIDO_PROJECT_NAME=agrido-production\nAGRIDO_ENVIRONMENT=production\n'
+          : '';
+        writeFileSync(path.join(root, '.env'), 'AGRIDO_DOMAIN=example.test\n' + environment);
         writeFileSync(path.join(root, '.release.env'), old);
         writeFileSync(path.join(root, 'candidate.env'), next);
         copyFileSync(
@@ -49,6 +55,7 @@ for (const fail of [false, true])
               AGRIDO_ROOT: root,
               PATH: path.join(root, 'bin') + path.delimiter + process.env.PATH,
               FAIL_ROLLOUT: fail ? '1' : '0',
+              AGRIDO_SHARED_EDGE: sharedEdge ? '1' : '0',
             },
             encoding: 'utf8',
             timeout: 20000,
@@ -56,11 +63,11 @@ for (const fail of [false, true])
         );
         assert.equal(result.status, fail ? 1 : 0, result.stderr);
         assert.equal(readFileSync(path.join(root, '.release.env'), 'utf8'), fail ? old : next);
+        const commands = readFileSync(path.join(root, 'docker.log'), 'utf8');
         if (fail)
-          assert.match(
-            readFileSync(path.join(root, 'docker.log'), 'utf8'),
-            /\.release\.env.*up -d --wait.*web api worker caddy/,
-          );
+          assert.match(commands, /\.release\.env.*up -d --wait.*web api worker/);
+        if (sharedEdge) assert.doesNotMatch(commands, /\bcaddy\b/);
+        else assert.match(commands, /\bweb api worker caddy\b/);
       } finally {
         rmSync(root, { recursive: true, force: true });
       }

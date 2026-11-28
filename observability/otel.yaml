@@ -18,9 +18,12 @@ receivers:
       - type: move
         from: attributes.attrs["com.docker.compose.service"]
         to: resource["service.name"]
-        if: 'attributes.attrs != nil && attributes.attrs["com.docker.compose.project"] == env("AGRIDO_PROJECT_NAME")'
+        if: 'attributes.attrs != nil && (attributes.attrs["com.docker.compose.project"] == env("AGRIDO_PROJECT_NAME") || attributes.attrs["com.docker.compose.project"] == "agrido-production")'
       - type: filter
         expr: 'resource["service.name"] == nil'
+      - type: copy
+        from: attributes.attrs["com.docker.compose.project"]
+        to: resource["deployment.environment.name"]
       - type: move
         from: attributes.log
         to: body

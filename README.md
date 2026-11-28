@@ -44,9 +44,7 @@ npm run validate
 docker compose --env-file .env.example --env-file releases/example.env config --quiet
 ```
 
-CI kiểm tra release pins, Compose, shell scripts và cấu hình Caddy. Workflow Deploy release chỉ chạy bằng workflow_dispatch. Tạo GitHub environments `staging` và `production`, cấu hình review theo quy trình nhóm và cung cấp secrets DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS. Host cần read-only deploy key cho repo infrastructure. Hai input SHA phải trỏ tới images đã publish; host không build ứng dụng.
-
-Việc push source không tự deploy. Bản nền không thay đổi VPS đang chạy, DNS, dữ liệu hay secrets hiện có. Khi chuyển host từ monorepo cũ, lập mapping volume/network/domain trước và kiểm tra trên staging; không chạy Compose mới lên cùng dữ liệu bằng cách đoán tên volume.
+CI kiểm tra release pins, Compose, shell scripts và cấu hình Caddy. Workflow **Deploy release** dùng hai SHA đã publish qua CI. Khi thay đổi `releases/staging.env` trên nhánh `codex/staging-release`, workflow tự cập nhật staging. Production dùng `workflow_dispatch` và GitHub environment `production`. Host kéo image từ GHCR.
 
 ## Staging với khóa SSH giới hạn
 
@@ -57,3 +55,11 @@ Operator kiểm tra thay đổi hạ tầng trước khi cập nhật bản sao 
 Sau khi CI của hai repo ứng dụng thành công, publish các image và dispatch deploy với đúng hai SHA. Workflow kiểm HTTPS cho Web và API, còn Compose chờ Worker báo healthy. Caddy staging trả 404 cho route tệp audio tĩnh cho đến khi API streaming kiểm tra được trạng thái phát hành.
 
 Trong lúc chờ thiết lập quyền registry, operator có thể nạp trước các image từ commit đã qua CI và tạo marker do root sở hữu `.staging-preloaded-images`. Lệnh deploy đối chiếu SHA trong label image với release manifest. Cách này chỉ áp dụng cho staging. Gỡ marker sau khi workflow có thể đọc các package GHCR.
+
+## Production dùng chung VPS
+
+`scripts/prepare-production.sh <domain> <release.env>` khởi động Web, API và Worker tại `/opt/agrido-production` từ bộ image đã kiểm thử trên staging. PostgreSQL, Redis, media và secrets thuộc riêng production. Hai môi trường dùng chung Caddy và hệ thống log. Lọc log theo `deployment_environment_name` để chọn môi trường.
+
+Trước khi mở tên miền, xác minh gửi email khôi phục, sao lưu và phục hồi dữ liệu ngoài VPS, sau đó kiểm tra luồng người đọc và biên tập với dữ liệu thật. Một Caddy duy nhất định tuyến hai hostname bằng `caddy/Caddyfile.shared-edge`. Sau khi kiểm tra URL Web và API qua HTTPS, đánh dấu `.public-release` trong thư mục production.
+
+Cài `deploy.sh`, `backup.sh` và `validate-release.mjs` trong `/opt/agrido-production/scripts`. Đăng ký khóa SSH riêng cho GitHub environment production với forced command `sudo -n /usr/local/sbin/agrido-production-deploy` trỏ vào `scripts/production-ssh-deploy.sh`. Chỉ cấp sudo cho lệnh đó. Đặt `PRODUCTION_HOST`, `PRODUCTION_SSH_KEY` và `PRODUCTION_KNOWN_HOSTS` trong environment production. Mỗi lần deploy sao lưu qua cấu hình `/etc/agrido/production-backup.env`, cập nhật các container production rồi kiểm tra HTTPS. Caddy và staging dùng cấu hình riêng.

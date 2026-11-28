@@ -23,6 +23,7 @@ if [[ ! -f "$envfile" ]]; then
 AGRIDO_PROJECT_NAME=agrido-production
 AGRIDO_DOMAIN=$domain
 AGRIDO_ENVIRONMENT=production
+AGRIDO_SHARED_EDGE=1
 AGRIDO_TEST_ADAPTERS=0
 AGRIDO_SECRETS_DIR=$secrets
 AGRIDO_AUDIO_DIR=$data/audio
@@ -48,7 +49,7 @@ install -m 0644 "$repo/compose.yaml" "$root/compose.yaml"
 compose() { docker compose -p agrido-production --env-file "$envfile" --env-file "$release" -f "$root/compose.yaml" "$@"; }
 compose config --quiet
 compose up -d --wait --wait-timeout 120 postgres redis
-compose run --rm --pull never migrator
+compose run --rm -T --pull never migrator
 compose up -d --pull never --wait --wait-timeout 180 api worker web
 install -m 0600 "$release" "$root/.release.env"
 echo 'Production containers are ready on private networks.'

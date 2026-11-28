@@ -62,38 +62,29 @@ jobs:
             ssh -T -i "$ssh_dir/deploy" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
               -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
               "agrido-deploy@$DEPLOY_HOST" deploy
-  deploy:
+  production:
     if: inputs.environment == 'production'
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
+    timeout-minutes: 15
+    environment: production
+    permissions: { contents: read, packages: read }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '24' }
-      - name: Prepare pinned release
+      - name: Deploy production over a restricted SSH key
         env:
           WEB_SHA: ${{ inputs.web_sha }}
           BACKEND_SHA: ${{ inputs.backend_sha }}
+          REGISTRY_TOKEN: ${{ github.token }}
+          DEPLOY_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.PRODUCTION_HOST }}
         run: |
+          set -euo pipefail
           [[ "$WEB_SHA" =~ ^[0-9a-f]{40}$ && "$BACKEND_SHA" =~ ^[0-9a-f]{40}$ ]]
-          printf 'WEB_IMAGE=ghcr.io/thandongvanhoc/agrido-web:sha-%s\nAPI_IMAGE=ghcr.io/thandongvanhoc/agrido-backend-api:sha-%s\nWORKER_IMAGE=ghcr.io/thandongvanhoc/agrido-backend-worker:sha-%s\nMIGRATOR_IMAGE=ghcr.io/thandongvanhoc/agrido-backend-migrator:sha-%s\n' "$WEB_SHA" "$BACKEND_SHA" "$BACKEND_SHA" "$BACKEND_SHA" > candidate.env
-          node scripts/validate-release.mjs candidate.env
-      - name: Configure SSH
-        env:
-          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/deploy ~/.ssh/known_hosts
-      - name: Deploy selected infrastructure and app release
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          INFRA_SHA: ${{ github.sha }}
-        run: |
-          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
-          ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" "cd /opt/agrido-infra && git fetch origin && git checkout --detach $INFRA_SHA"
-          scp -i ~/.ssh/deploy -o StrictHostKeyChecking=yes candidate.env "$DEPLOY_USER@$DEPLOY_HOST:/opt/agrido-infra/releases/candidate.env"
-          ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" 'AGRIDO_ROOT=/opt/agrido-infra bash /opt/agrido-infra/scripts/deploy.sh /opt/agrido-infra/releases/candidate.env'
+          [[ "$DEPLOY_HOST" =~ ^[0-9.]+$ && -n "$DEPLOY_KEY" && -n "$KNOWN_HOSTS" ]]
+          ssh_dir=$(mktemp -d)
+          trap 'rm -f "$ssh_dir/deploy" "$ssh_dir/known_hosts"; rmdir "$ssh_dir"' EXIT
+          (umask 077; printf '%s\n' "$DEPLOY_KEY" > "$ssh_dir/deploy"; printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts")
+          printf '%s\n' "$WEB_SHA" "$BACKEND_SHA" "$REGISTRY_TOKEN" |
+            ssh -T -i "$ssh_dir/deploy" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
+              -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+              "agrido-prod-deploy@$DEPLOY_HOST" deploy
