@@ -26,7 +26,17 @@ rollback(){
 }
 trap rollback EXIT
 compose config --quiet
-compose pull web api worker migrator
+if [[ ${AGRIDO_STAGE_PRELOADED:-0} == 1 ]]; then
+ [[ -f .staging-only ]] && grep -qx 'AGRIDO_PROJECT_NAME=agrido-staging' "$env_file"
+ while IFS='=' read -r name image; do
+  [[ -n "$name" && "$name" != \#* ]] || continue
+  expected_sha=${image##*:sha-}
+  actual_sha=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
+  [[ "$actual_sha" == "$expected_sha" ]] || { echo "Preloaded image revision differs for $name" >&2; exit 1; }
+ done < "$release"
+else
+ compose pull web api worker migrator
+fi
 compose up -d --wait --wait-timeout 120 postgres redis
 # Back up against the active release, or candidate pins for an initial empty DB.
 backup_release=$release

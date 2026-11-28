@@ -26,7 +26,11 @@ trap cleanup EXIT
 printf 'WEB_IMAGE=ghcr.io/thandongvanhoc/agrido-web:sha-%s\nAPI_IMAGE=ghcr.io/thandongvanhoc/agrido-backend-api:sha-%s\nWORKER_IMAGE=ghcr.io/thandongvanhoc/agrido-backend-worker:sha-%s\nMIGRATOR_IMAGE=ghcr.io/thandongvanhoc/agrido-backend-migrator:sha-%s\n' \
   "$web_sha" "$backend_sha" "$backend_sha" "$backend_sha" > "$session_dir/candidate.env"
 node scripts/validate-release.mjs "$session_dir/candidate.env"
-printf '%s' "$registry_token" | docker login ghcr.io --username ThanDongVanHoc --password-stdin >/dev/null
+if [[ -f .staging-preloaded-images ]]; then
+  export AGRIDO_STAGE_PRELOADED=1
+else
+  printf '%s' "$registry_token" | docker login ghcr.io --username ThanDongVanHoc --password-stdin >/dev/null
+fi
 unset registry_token
 bash scripts/deploy.sh "$session_dir/candidate.env"
 

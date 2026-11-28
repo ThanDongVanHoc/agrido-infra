@@ -55,3 +55,5 @@ Workflow **Deploy release** với environment staging đọc `STAGING_HOST`, `ST
 Operator kiểm tra thay đổi hạ tầng trước khi cập nhật bản sao do root sở hữu ở `/opt/agrido-infra`. Chạy `sudo bash scripts/bootstrap-staging-deploy.sh /path/to/key.pub` để cài lệnh deploy và tạo Restic cho dữ liệu staging. Script chỉ chạy khi `.env` dùng project `agrido-staging`. Lần triển khai dùng snapshot đĩa UpCloud và checkpoint Restic mã hóa trên cùng máy. Trước khi dùng production, cấu hình kho Restic ngoài VPS và kiểm tra restore ở môi trường riêng.
 
 Sau khi CI của hai repo ứng dụng thành công, publish các image và dispatch deploy với đúng hai SHA. Workflow kiểm HTTPS cho Web và API, còn Compose chờ Worker báo healthy. Caddy staging trả 404 cho route tệp audio tĩnh cho đến khi API streaming kiểm tra được trạng thái phát hành.
+
+Trong lúc chờ thiết lập quyền registry, operator có thể nạp trước các image từ commit đã qua CI và tạo marker do root sở hữu `.staging-preloaded-images`. Lệnh deploy đối chiếu SHA trong label image với release manifest. Cách này chỉ áp dụng cho staging. Gỡ marker sau khi workflow có thể đọc các package GHCR.
