@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily AgriDo staging database and media backup
+
+[Timer]
+OnCalendar=*-*-* 19:45:00 UTC
+Persistent=true
+RandomizedDelaySec=90
+
+[Install]
+WantedBy=timers.target

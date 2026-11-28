@@ -1,5 +1,8 @@
 name: Deploy release
 on:
+  push:
+    branches: [codex/staging-release]
+    paths: [releases/staging.env]
   workflow_dispatch:
     inputs:
       environment:
@@ -14,26 +17,42 @@ on:
         required: true
 permissions: { contents: read }
 concurrency:
-  group: deploy-${{ inputs.environment }}
+  group: deploy-${{ inputs.environment || 'staging' }}
   cancel-in-progress: false
 jobs:
   staging:
-    if: inputs.environment == 'staging'
+    if: github.event_name == 'push' || inputs.environment == 'staging'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: staging
     permissions: { contents: read, packages: read }
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24', cache: npm }
+      - name: Verify infrastructure and release manifest
+        run: |
+          npm ci
+          npm test
+          npm run validate
+          node scripts/validate-observability.mjs
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            node scripts/validate-release.mjs releases/staging.env
+            printf 'WEB_SHA=%s\n' "$(sed -n 's/^WEB_IMAGE=.*:sha-//p' releases/staging.env)" >> "$GITHUB_ENV"
+            printf 'BACKEND_SHA=%s\n' "$(sed -n 's/^API_IMAGE=.*:sha-//p' releases/staging.env)" >> "$GITHUB_ENV"
+          fi
       - name: Deploy staging over a restricted SSH key
         env:
-          WEB_SHA: ${{ inputs.web_sha }}
-          BACKEND_SHA: ${{ inputs.backend_sha }}
+          INPUT_WEB_SHA: ${{ inputs.web_sha }}
+          INPUT_BACKEND_SHA: ${{ inputs.backend_sha }}
           REGISTRY_TOKEN: ${{ github.token }}
           DEPLOY_KEY: ${{ secrets.STAGING_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
           DEPLOY_HOST: ${{ vars.STAGING_HOST }}
         run: |
           set -euo pipefail
+          WEB_SHA=${INPUT_WEB_SHA:-${WEB_SHA:-}}
+          BACKEND_SHA=${INPUT_BACKEND_SHA:-${BACKEND_SHA:-}}
           [[ "$WEB_SHA" =~ ^[0-9a-f]{40}$ && "$BACKEND_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$DEPLOY_HOST" =~ ^[0-9.]+$ && -n "$DEPLOY_KEY" && -n "$KNOWN_HOSTS" ]]
           ssh_dir=$(mktemp -d)

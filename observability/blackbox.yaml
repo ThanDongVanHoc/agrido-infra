@@ -1,0 +1,10 @@
+modules:
+  https_ready:
+    prober: http
+    timeout: 5s
+    http:
+      method: GET
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      fail_if_not_ssl: true
+      valid_status_codes: [200]

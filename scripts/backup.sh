@@ -50,4 +50,11 @@ if [[ -f $backup_dir/raw-$stamp.tar.gz ]]; then
   backup_files+=("$backup_dir/raw-$stamp.tar.gz")
 fi
 restic backup "${backup_files[@]}"
+metrics=${AGRIDO_OBS_DIR:-/etc/agrido/observability}/metrics
+if [[ -d $metrics ]]; then
+  temp_metric=$(mktemp "$metrics/.backup.XXXXXX")
+  printf 'agrido_backup_last_success_timestamp_seconds %s\n' "$(date +%s)" > "$temp_metric"
+  chmod 0644 "$temp_metric"
+  mv "$temp_metric" "$metrics/agrido-backup.prom"
+fi
 echo "Backup complete: $stamp"

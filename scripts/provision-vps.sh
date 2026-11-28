@@ -30,9 +30,11 @@ printf 'user default on >%s ~* +@all\n' "$(cat "$secret_dir/redis_password")" > 
 chown root:root "$secret_dir/redis_acl"
 chmod 0444 "$secret_dir/redis_acl"
 
-if [[ ! -e "$secret_dir/jwt_access_secret" ]]; then
-  openssl rand -hex 32 > "$secret_dir/jwt_access_secret"
-fi
-chown 1000:1000 "$secret_dir/jwt_access_secret"
-chmod 0400 "$secret_dir/jwt_access_secret"
+for name in reset_envelope_key page_cursor_key; do
+  if [[ ! -e "$secret_dir/$name" ]]; then
+    openssl rand -hex 32 > "$secret_dir/$name"
+  fi
+  chown 1000:1000 "$secret_dir/$name"
+  chmod 0400 "$secret_dir/$name"
+done
 echo "Provisioned secrets and data directories. Configure off-host restic backup before production traffic."

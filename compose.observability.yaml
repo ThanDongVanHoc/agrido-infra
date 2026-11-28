@@ -1,0 +1,108 @@
+name: agrido-observability
+x-default: &default
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  pids_limit: 150
+  logging:
+    driver: local
+    options: { max-size: '10m', max-file: '3' }
+
+services:
+  nginx-otlp:
+    <<: *default
+    image: nginx:1.30-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    volumes:
+      - ./observability/nginx-otlp.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${AGRIDO_OBS_DIR:-/etc/agrido/observability}/tls:/etc/agrido-tls:ro
+    networks: [internal]
+    depends_on: [otel-collector]
+    mem_limit: 48m
+    cpus: 0.15
+
+  otel-collector:
+    <<: *default
+    image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
+    user: '0:0'
+    command: ['--config=/etc/otel/config.yaml']
+    environment:
+      AGRIDO_PROJECT_NAME: ${AGRIDO_PROJECT_NAME:-agrido-prod}
+    volumes:
+      - ./observability/otel.yaml:/etc/otel/config.yaml:ro
+      - /var/lib/docker/containers:/docker-logs:ro
+      - collector_data:/var/lib/collector
+    networks: [internal]
+    depends_on: [loki]
+    mem_limit: 220m
+    cpus: 0.40
+
+  loki:
+    <<: *default
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+    command: ['-config.file=/etc/loki/config.yaml']
+    volumes:
+      - ./observability/loki.yaml:/etc/loki/config.yaml:ro
+      - loki_data:/loki
+    networks: [internal]
+    mem_limit: 360m
+    cpus: 0.55
+
+  grafana:
+    <<: *default
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+    ports: ['127.0.0.1:3300:3000']
+    volumes:
+      - ./observability/datasources.yaml:/etc/grafana/provisioning/datasources/agrido.yaml:ro
+      - grafana_data:/var/lib/grafana
+    secrets: [grafana_password]
+    networks: [internal]
+    mem_limit: 250m
+    cpus: 0.35
+
+  prometheus:
+    <<: *default
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.path=/prometheus', '--storage.tsdb.retention.time=7d', '--storage.tsdb.retention.size=350MB']
+    volumes:
+      - ./observability/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yaml:/etc/prometheus/alerts.yml:ro
+      - ${AGRIDO_OBS_DIR:-/etc/agrido/observability}/probes.yml:/etc/prometheus/probes.yml:ro
+      - prometheus_data:/prometheus
+    networks: [internal]
+    mem_limit: 220m
+    cpus: 0.30
+
+  node-exporter:
+    <<: *default
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+    command: ['--path.procfs=/host/proc', '--path.sysfs=/host/sys', '--path.rootfs=/host/root', '--collector.textfile.directory=/host/metrics', '--no-collector.netdev', '--no-collector.netclass']
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro,rslave
+      - ${AGRIDO_OBS_DIR:-/etc/agrido/observability}/metrics:/host/metrics:ro
+    networks: [internal]
+    mem_limit: 64m
+    cpus: 0.15
+
+  blackbox-exporter:
+    <<: *default
+    image: prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
+    command: ['--config.file=/etc/blackbox/config.yml']
+    volumes: ['./observability/blackbox.yaml:/etc/blackbox/config.yml:ro']
+    networks: [internal, probes]
+    mem_limit: 64m
+    cpus: 0.15
+
+networks:
+  internal: { internal: true }
+  probes: {}
+
+volumes: { collector_data: {}, loki_data: {}, grafana_data: {}, prometheus_data: {} }
+secrets:
+  grafana_password:
+    file: ${AGRIDO_OBS_DIR:-/etc/agrido/observability}/grafana_password

@@ -2,7 +2,7 @@ name: ${AGRIDO_PROJECT_NAME:-agrido-prod}
 
 x-logging: &default-logging
   driver: json-file
-  options: { max-size: '20m', max-file: '5' }
+  options: { max-size: '20m', max-file: '5', labels: 'com.docker.compose.project,com.docker.compose.service' }
 
 services:
   caddy:
@@ -31,6 +31,8 @@ services:
   web:
     image: ${WEB_IMAGE:?Set WEB_IMAGE}
     init: true
+    environment:
+      API_INTERNAL_URL: http://api:4000
     networks: [app_net]
     healthcheck:
       test:
@@ -57,7 +59,14 @@ services:
       API_PORT: '4000'
       NODE_ENV: production
       READ_MODEL: database
-      JWT_ACCESS_SECRET_FILE: /run/secrets/jwt_access_secret
+      AGRIDO_PUBLIC_ORIGIN: https://${AGRIDO_DOMAIN:?Set AGRIDO_DOMAIN}
+      AGRIDO_ENVIRONMENT: ${AGRIDO_ENVIRONMENT:-production}
+      AGRIDO_TEST_ADAPTERS: '${AGRIDO_TEST_ADAPTERS:-0}'
+      AGRIDO_RELEASE: ${API_IMAGE:?Set API_IMAGE}
+      AGRIDO_SERVICE: api
+      TRUST_PROXY_HOPS: '1'
+      RESET_ENVELOPE_KEY_FILE: /run/secrets/reset_envelope_key
+      PAGE_CURSOR_KEY_FILE: /run/secrets/page_cursor_key
       DB_HOST: postgres
       DB_USER: agrido
       DB_NAME: agrido
@@ -65,7 +74,7 @@ services:
       REDIS_HOST: redis
       REDIS_PASSWORD_FILE: /run/secrets/redis_password
       AUDIO_PUBLISHED_DIR: /srv/audio/published
-    secrets: [postgres_password, redis_password, jwt_access_secret]
+    secrets: [postgres_password, redis_password, reset_envelope_key, page_cursor_key]
     networks: [app_net, data_net]
     volumes:
       - ${AGRIDO_AUDIO_DIR:?Set AGRIDO_AUDIO_DIR}/published:/srv/audio/published:ro
@@ -102,8 +111,16 @@ services:
       REDIS_PASSWORD_FILE: /run/secrets/redis_password
       AUDIO_STORAGE_ROOT: /srv/audio
       RAW_SNAPSHOT_ROOT: /srv/raw
-    secrets: [postgres_password, redis_password]
-    # Smoke worker only. Provider calls require a reviewed egress path; crawler uses a separate fetcher.
+      STAGING_MAILBOX_DIR: /srv/raw/test-mail
+      AGRIDO_PUBLIC_ORIGIN: https://${AGRIDO_DOMAIN:?Set AGRIDO_DOMAIN}
+      AGRIDO_ENVIRONMENT: ${AGRIDO_ENVIRONMENT:-production}
+      AGRIDO_TEST_ADAPTERS: '${AGRIDO_TEST_ADAPTERS:-0}'
+      AGRIDO_RELEASE: ${WORKER_IMAGE:?Set WORKER_IMAGE}
+      AGRIDO_SERVICE: worker
+      RESET_ENVELOPE_KEY_FILE: /run/secrets/reset_envelope_key
+      INGEST_APPROVED_CONNECTORS: '${INGEST_APPROVED_CONNECTORS:-}'
+    secrets: [postgres_password, redis_password, reset_envelope_key]
+    # Stage exercises deterministic providers and keeps its Worker on the internal data network.
     networks: [data_net]
     volumes:
       - ${AGRIDO_AUDIO_DIR:?Set AGRIDO_AUDIO_DIR}:/srv/audio
@@ -222,5 +239,7 @@ secrets:
   redis_acl:
     file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/redis_acl
 
-  jwt_access_secret:
-    file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/jwt_access_secret
+  reset_envelope_key:
+    file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/reset_envelope_key
+  page_cursor_key:
+    file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/page_cursor_key

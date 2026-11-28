@@ -1,0 +1,14 @@
+[Unit]
+Description=Back up AgriDo staging database and media
+After=docker.service
+Requires=docker.service
+ConditionPathExists=/opt/agrido-infra/.staging-only
+ConditionPathExists=/opt/agrido-infra/.release.env
+
+[Service]
+Type=oneshot
+Environment=AGRIDO_ROOT=/opt/agrido-infra
+Environment=AGRIDO_BACKUP_DIR=/var/backups/agrido/staging-dumps
+Environment=AGRIDO_BACKUP_CONFIG=/etc/agrido/staging-backup.env
+Environment=AGRIDO_OBS_DIR=/etc/agrido/observability
+ExecStart=/usr/bin/bash /opt/agrido-infra/scripts/backup.sh
