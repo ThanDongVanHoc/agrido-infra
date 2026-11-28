@@ -48,20 +48,21 @@ services:
 
   grafana:
     <<: *default
-    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    image: grafana/grafana:12.4.16@sha256:982fa6bf18cc38280a30bf08c3b673486067d4805b25a9d4756688a689a993c7
     environment:
       GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
       GF_USERS_ALLOW_SIGN_UP: 'false'
       GF_AUTH_ANONYMOUS_ENABLED: 'false'
       GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
     ports: ['127.0.0.1:3300:3000']
     volumes:
       - ./observability/datasources.yaml:/etc/grafana/provisioning/datasources/agrido.yaml:ro
-      - grafana_data:/var/lib/grafana
+      - grafana_lts_data:/var/lib/grafana
     secrets: [grafana_password]
     networks: [internal, operator]
-    mem_limit: 250m
-    cpus: 0.35
+    mem_limit: 320m
+    cpus: 0.55
 
   prometheus:
     <<: *default
@@ -103,7 +104,7 @@ networks:
   probes: {}
   operator: {}
 
-volumes: { collector_data: {}, loki_data: {}, grafana_data: {}, prometheus_data: {} }
+volumes: { collector_data: {}, loki_data: {}, grafana_lts_data: {}, prometheus_data: {} }
 secrets:
   grafana_password:
     file: ${AGRIDO_OBS_DIR:-/etc/agrido/observability}/grafana_password
