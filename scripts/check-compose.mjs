@@ -9,6 +9,12 @@ for (const name of ['web', 'api', 'worker', 'postgres', 'redis']) {
   assert.ok(config.services[name].mem_limit);
   assert.ok(config.services[name].logging);
 }
+assert.equal(config.networks.data_net.internal, true);
+assert.ok(config.services.worker.networks.worker_egress);
+for (const service of ['web', 'api', 'postgres', 'redis', 'migrator']) {
+  const networks = config.services[service].networks;
+  assert.ok(!Object.hasOwn(networks, 'worker_egress') && !networks.includes?.('worker_egress'));
+}
 assert.match(config.services.api.image, /API_IMAGE/);
 assert.match(config.services.worker.image, /WORKER_IMAGE/);
 assert.match(config.services.migrator.image, /MIGRATOR_IMAGE/);

@@ -12,6 +12,7 @@ audio_dir=${AGRIDO_AUDIO_DIR:-/var/lib/agrido/prod/audio}
 raw_dir=${AGRIDO_RAW_DIR:-/var/lib/agrido/prod/raw}
 # Compose runs as the deploy user (UID/GID 1000); it must traverse this host directory.
 install -d -m 0710 -o root -g 1000 "$secret_dir"
+install -d -m 0750 -o root -g 1000 "$secret_dir/providers"
 install -d -m 0750 -o 1000 -g 1000 "$audio_dir" "$audio_dir/published" "$audio_dir/quarantine"
 install -d -m 0700 -o 1000 -g 1000 "$raw_dir"
 install -d -m 0700 -o 1000 -g 1000 /var/backups/agrido

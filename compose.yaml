@@ -64,6 +64,7 @@ services:
       AGRIDO_TEST_ADAPTERS: '${AGRIDO_TEST_ADAPTERS:-0}'
       AGRIDO_RELEASE: ${API_IMAGE:?Set API_IMAGE}
       AGRIDO_SERVICE: api
+      AGRIDO_TTS_ADAPTER: '${AGRIDO_TTS_ADAPTER:-}'
       TRUST_PROXY_HOPS: '1'
       RESET_ENVELOPE_KEY_FILE: /run/secrets/reset_envelope_key
       PAGE_CURSOR_KEY_FILE: /run/secrets/page_cursor_key
@@ -119,12 +120,20 @@ services:
       AGRIDO_SERVICE: worker
       RESET_ENVELOPE_KEY_FILE: /run/secrets/reset_envelope_key
       INGEST_APPROVED_CONNECTORS: '${INGEST_APPROVED_CONNECTORS:-}'
+      AGRIDO_SUMMARY_ADAPTER: '${AGRIDO_SUMMARY_ADAPTER:-}'
+      AGRIDO_TTS_ADAPTER: '${AGRIDO_TTS_ADAPTER:-}'
+      AGRIDO_MAIL_ADAPTER: '${AGRIDO_MAIL_ADAPTER:-}'
+      AGRIDO_MAIL_FROM: '${AGRIDO_MAIL_FROM:-}'
+      AGRIDO_RESEND_API_KEY_FILE: /run/providers/resend_api_key
+      OPEN_METEO_API_KEY_FILE: /run/providers/open_meteo_api_key
     secrets: [postgres_password, redis_password, reset_envelope_key]
-    # Stage exercises deterministic providers and keeps its Worker on the internal data network.
-    networks: [data_net]
+    networks:
+      data_net: {}
+      worker_egress: { gw_priority: 1 }
     volumes:
       - ${AGRIDO_AUDIO_DIR:?Set AGRIDO_AUDIO_DIR}:/srv/audio
       - ${AGRIDO_RAW_DIR:?Set AGRIDO_RAW_DIR}:/srv/raw
+      - ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/providers:/run/providers:ro
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -224,6 +233,7 @@ networks:
   edge_net: {}
   app_net: { internal: true }
   data_net: { internal: true }
+  worker_egress: { internal: '${AGRIDO_WORKER_EGRESS_INTERNAL:-true}' }
 
 volumes:
   pg_data: {}
