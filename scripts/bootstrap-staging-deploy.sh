@@ -38,7 +38,9 @@ if [[ ! -f /var/backups/agrido/staging-restic/config ]]; then
   restic -r /var/backups/agrido/staging-restic -p /etc/agrido/staging-restic-password init
 fi
 touch .staging-only
-install -o root -g root -m 0644 caddy/Caddyfile.staging caddy/Caddyfile
+if [[ ! -f compose.shared-edge.yaml ]]; then
+  install -o root -g root -m 0644 caddy/Caddyfile.staging caddy/Caddyfile
+fi
 ufw allow 80/tcp
 ufw allow 443/tcp
 printf '%s\n' 'Staging SSH command, local Restic checkpoint and HTTPS firewall configured.'

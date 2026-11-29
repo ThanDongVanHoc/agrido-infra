@@ -1,0 +1,7 @@
+services:
+  caddy:
+    networks: [edge_net, app_net, production_app_net]
+networks:
+  production_app_net:
+    external: true
+    name: agrido-production_app_net

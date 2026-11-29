@@ -8,7 +8,12 @@ cd "$root_dir"
 node scripts/validate-release.mjs "$release"
 exec 9> .deploy.lock
 flock -n 9 || { echo 'Another deployment is running' >&2; exit 1; }
-compose(){ docker compose --env-file "$env_file" --env-file "$release" -f compose.yaml "$@"; }
+files=(-f compose.yaml)
+if [[ -f compose.shared-edge.yaml ]]; then
+  grep -qx 'AGRIDO_PROJECT_NAME=agrido-staging' "$env_file"
+  files+=(-f compose.shared-edge.yaml)
+fi
+compose(){ docker compose --env-file "$env_file" --env-file "$release" "${files[@]}" "$@"; }
 previous=$root_dir/.release.env
 services=(web api worker caddy)
 shared_edge=${AGRIDO_SHARED_EDGE:-0}
@@ -23,7 +28,7 @@ rollback(){
  if (( status != 0 )) && [[ $changed == true ]]; then
   if [[ -f $previous ]]; then
    echo 'Restoring previous application images; database migrations are not reversed.' >&2
-   docker compose --env-file "$env_file" --env-file "$previous" -f compose.yaml up -d --wait --wait-timeout 180 "${services[@]}" || true
+   docker compose --env-file "$env_file" --env-file "$previous" "${files[@]}" up -d --wait --wait-timeout 180 "${services[@]}" || true
   else
    echo 'Stopping application services after a failed first deployment.' >&2
    compose stop "${services[@]}" || true

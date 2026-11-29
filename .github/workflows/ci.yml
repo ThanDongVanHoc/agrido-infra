@@ -18,6 +18,7 @@ jobs:
       - run: docker compose -f compose.observability.yaml config --quiet
       - run: for script in scripts/*.sh; do bash -n "$script"; done
       - run: docker compose --env-file .env.example --env-file releases/example.env config --quiet
+      - run: docker compose --env-file .env.example --env-file releases/example.env -f compose.yaml -f compose.shared-edge.yaml config --quiet
       - name: Validate reverse proxy configurations
         run: |
           docker run --rm -e AGRIDO_DOMAIN=agrido.example.com -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10 caddy validate --config /etc/caddy/Caddyfile
