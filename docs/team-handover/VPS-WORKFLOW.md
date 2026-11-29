@@ -38,7 +38,7 @@ Get-Content "$env:USERPROFILE\.ssh\agrido_thang.pub"
 
 Sau khi vào VPS, chạy `whoami` và `ls -1 ~/projects`. Tên người dùng phải trùng tài khoản ở bảng. Có thể mở `~/projects/agrido-backend` bằng trình soạn thảo qua SSH. VS Code Remote SSH có thể cần tắt bớt extension tùy mức RAM thực tế. Nano và Vim sẵn trên máy. [Kết nối VS Code qua SSH](https://code.visualstudio.com/docs/remote/ssh)
 
-Để mở tài liệu đã chép cùng workspace, dùng `git -C ~/projects/agrido-infra show codex/team-handover:docs/team-handover/README.md`.
+Để mở tài liệu đã chép cùng workspace, dùng `git -C ~/projects/agrido-infra show mvp-release:docs/team-handover/README.md`.
 
 ## Xác thực GitHub và mở PR
 
@@ -51,13 +51,13 @@ git config --global core.sshCommand "ssh -o IdentitiesOnly=yes -i $HOME/.ssh/agr
 ssh -o IdentitiesOnly=yes -i "$HOME/.ssh/agrido_github" -T git@github.com
 ```
 
-Thông báo GitHub xác thực thành công xác nhận key đã đăng ký. Sau đó mở repo và tạo nhánh. Mẫu dưới đây dùng nhánh đích của backend và web. Với infra, thay nhánh đích bằng `codex/staging-release`.
+Thông báo GitHub xác thực thành công xác nhận key đã đăng ký. Sau đó mở repo và tạo nhánh. Cả ba repo dùng `mvp-release` làm nhánh đích của PR. Ví dụ dưới đây dành cho backend.
 
 ```bash
 cd ~/projects/agrido-backend
 git status --short --branch
 git fetch origin
-git switch -c codex/khuong-M2-12 origin/codex/production-mvp
+git switch -c feature/khuong-m2-12 origin/mvp-release
 git diff
 git add -- path/to/changed-file.ts
 git commit -m "Describe the change"
