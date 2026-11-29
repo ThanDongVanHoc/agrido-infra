@@ -1,0 +1,13 @@
+[Unit]
+Description=Back up AgriDo production PostgreSQL and content
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+UMask=0077
+Environment=AGRIDO_ROOT=/opt/agrido-production
+Environment=AGRIDO_BACKUP_DIR=/var/backups/agrido/production-dumps
+Environment=AGRIDO_BACKUP_CONFIG=/etc/agrido/production-backup.env
+Environment=AGRIDO_OBS_DIR=/etc/agrido/production-observability
+ExecStart=/usr/bin/bash /opt/agrido-production/scripts/backup.sh

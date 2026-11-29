@@ -33,6 +33,7 @@ services:
     init: true
     environment:
       API_INTERNAL_URL: http://api:4000
+      AGRIDO_PASSWORD_RECOVERY: '${AGRIDO_PASSWORD_RECOVERY:-1}'
     networks: [app_net]
     healthcheck:
       test:
@@ -59,11 +60,13 @@ services:
       API_PORT: '4000'
       NODE_ENV: production
       READ_MODEL: database
+      AGRIDO_PASSWORD_RECOVERY: '${AGRIDO_PASSWORD_RECOVERY:-1}'
       AGRIDO_PUBLIC_ORIGIN: https://${AGRIDO_DOMAIN:?Set AGRIDO_DOMAIN}
       AGRIDO_ENVIRONMENT: ${AGRIDO_ENVIRONMENT:-production}
       AGRIDO_TEST_ADAPTERS: '${AGRIDO_TEST_ADAPTERS:-0}'
       AGRIDO_RELEASE: ${API_IMAGE:?Set API_IMAGE}
       AGRIDO_SERVICE: api
+      AGRIDO_SUMMARY_ADAPTER: '${AGRIDO_SUMMARY_ADAPTER:-}'
       AGRIDO_TTS_ADAPTER: '${AGRIDO_TTS_ADAPTER:-}'
       TRUST_PROXY_HOPS: '1'
       RESET_ENVELOPE_KEY_FILE: /run/secrets/reset_envelope_key

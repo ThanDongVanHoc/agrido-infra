@@ -58,7 +58,7 @@ Trong lúc chờ thiết lập quyền registry, operator có thể nạp trư�
 
 ## Production dùng chung VPS
 
-`scripts/prepare-production.sh <domain> <release.env>` khởi động Web, API và Worker tại `/opt/agrido-production` từ bộ image đã kiểm thử trên staging. PostgreSQL, Redis, media và secrets thuộc riêng production. Hai môi trường dùng chung Caddy và hệ thống log. Lọc log theo `deployment_environment_name` để chọn môi trường.
+`scripts/prepare-production.sh <domain> <release.env>` khởi động Web, API và Worker tại `/opt/agrido-production` từ bộ image đã kiểm thử trên staging. PostgreSQL, Redis, media và secrets thuộc riêng production. `AGRIDO_PASSWORD_RECOVERY=0` ẩn màn hình khôi phục và vô hiệu hóa API tương ứng. Hai môi trường dùng chung Caddy và hệ thống log. Lọc log theo `deployment_environment_name` để chọn môi trường.
 
 Trước khi mở tên miền, xác minh gửi email khôi phục, sao lưu và phục hồi dữ liệu ngoài VPS, sau đó kiểm tra luồng người đọc và biên tập với dữ liệu thật. Một Caddy duy nhất định tuyến hai hostname bằng `caddy/Caddyfile.shared-edge`. Sau khi kiểm tra URL Web và API qua HTTPS, đánh dấu `.public-release` trong thư mục production.
 
