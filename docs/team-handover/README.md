@@ -13,7 +13,7 @@
 | [agrido-infra](https://github.com/ThanDongVanHoc/agrido-infra/tree/codex/staging-release) | `codex/staging-release` | [40d7910](https://github.com/ThanDongVanHoc/agrido-infra/commit/40d7910) | Compose, phát hành, giám sát, sao lưu |
 | [Tài liệu bàn giao](https://github.com/ThanDongVanHoc/agrido-infra/tree/codex/team-handover/docs/team-handover) | `codex/team-handover` | — | Tài liệu, luồng test và kịch bản demo |
 
-Bắt đầu từ nhánh ghi trong bảng, tạo `codex/<tên>-<ticket>` và mở PR về nhánh đó. Repo `Agrido` gốc giữ lịch sử monorepo và bài nộp. Bộ image của bản đang chạy được ghi trong [manifest production](../../releases/production.env). [Lượt triển khai production](https://github.com/ThanDongVanHoc/agrido-infra/actions/runs/46238841061)
+Bắt đầu từ nhánh ghi trong bảng, tạo `codex/<tên>-<ticket>` và mở PR về nhánh đó. Repo `Agrido` gốc giữ lịch sử monorepo và bài nộp. Bộ image của bản đang chạy được ghi trong [manifest production](https://github.com/ThanDongVanHoc/agrido-infra/blob/40d7910/releases/production.env). [Lượt triển khai production](https://github.com/ThanDongVanHoc/agrido-infra/actions/runs/46238841061)
 
 ## Người nhận bàn giao
 
