@@ -1,0 +1,49 @@
+x-source-proxy: &source-proxy
+  image: ${WORKER_IMAGE:?Set WORKER_IMAGE}
+  command: [node, dist/src/hosts/source-proxy/main.js]
+  init: true
+  environment: &proxy-environment
+    AGRIDO_ENVIRONMENT: ${AGRIDO_ENVIRONMENT:-production}
+    OPEN_METEO_ACCESS_MODE: ${OPEN_METEO_ACCESS_MODE:-}
+  networks:
+    proxy_net: {}
+    proxy_egress: { gw_priority: 1 }
+  healthcheck:
+    test: [CMD, node, -e, "fetch('http://127.0.0.1:4100/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    interval: 15s
+    timeout: 5s
+    retries: 4
+  mem_limit: 160m
+  cpus: 0.30
+  pids_limit: 100
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: '5m', max-file: '3' }
+
+services:
+  source-open-meteo:
+    <<: *source-proxy
+    environment:
+      <<: *proxy-environment
+      AGRIDO_PROXY_SOURCE: proxy-open-meteo-v1
+      OPEN_METEO_API_KEY_FILE: /run/providers/open_meteo_api_key
+    volumes:
+      - ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/providers/open_meteo:/run/providers:ro
+  source-nchmf:
+    <<: *source-proxy
+    environment:
+      <<: *proxy-environment
+      AGRIDO_PROXY_SOURCE: proxy-nchmf-v1
+  source-world-bank:
+    <<: *source-proxy
+    environment:
+      <<: *proxy-environment
+      AGRIDO_PROXY_SOURCE: proxy-world-bank-v1
+  worker:
+    networks:
+      proxy_net: {}
+
+networks:
+  proxy_net: { internal: true }
+  proxy_egress: {}

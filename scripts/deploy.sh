@@ -13,6 +13,11 @@ if [[ -f compose.shared-edge.yaml ]]; then
   grep -qx 'AGRIDO_PROJECT_NAME=agrido-staging' "$env_file"
   files+=(-f compose.shared-edge.yaml)
 fi
+proxy_services=()
+if [[ -f compose.source-proxies.yaml ]]; then
+  files+=(-f compose.source-proxies.yaml)
+  proxy_services=(source-open-meteo source-nchmf source-world-bank)
+fi
 compose(){ docker compose --env-file "$env_file" --env-file "$release" "${files[@]}" "$@"; }
 previous=$root_dir/.release.env
 services=(web api worker caddy)
@@ -22,6 +27,7 @@ if [[ $shared_edge == 1 ]]; then
   grep -qx 'AGRIDO_PROJECT_NAME=agrido-production' "$env_file"
   services=(web api worker)
 fi
+services+=("${proxy_services[@]}")
 changed=false
 rollback(){
  status=$?;trap - EXIT
