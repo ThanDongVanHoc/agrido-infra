@@ -19,5 +19,7 @@
 }
 
 {$AGRIDO_PRODUCTION_DOMAIN} {
+    @recoveryPage path /forgot-password /reset-password
+    redir @recoveryPage /login 302
     import agrido_site agrido-production-api-1:4000 agrido-production-web-1:3000
 }
