@@ -40,14 +40,14 @@ services:
     environment:
       <<: *proxy-environment
       AGRIDO_PROXY_SOURCE: proxy-world-bank-v1
-  source-nnmt:
+  source-farm-news:
     <<: *source-proxy
     environment:
       <<: *proxy-environment
-      AGRIDO_PROXY_SOURCE: proxy-nnmt-v1
+      AGRIDO_PROXY_SOURCE: proxy-farm-news-v1
   worker:
     environment:
-      INGEST_APPROVED_CONNECTORS: '${INGEST_APPROVED_CONNECTORS:-},proxy-nnmt-v1'
+      INGEST_APPROVED_CONNECTORS: '${INGEST_APPROVED_CONNECTORS:-},proxy-farm-news-v1'
     networks:
       proxy_net: {}
 

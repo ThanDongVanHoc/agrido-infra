@@ -16,7 +16,7 @@ fi
 proxy_services=()
 if [[ -f compose.source-proxies.yaml ]]; then
   files+=(-f compose.source-proxies.yaml)
-  proxy_services=(source-open-meteo source-nchmf source-world-bank source-nnmt)
+  proxy_services=(source-open-meteo source-nchmf source-world-bank source-farm-news)
 fi
 compose(){ docker compose --env-file "$env_file" --env-file "$release" "${files[@]}" "$@"; }
 previous=$root_dir/.release.env
@@ -30,7 +30,7 @@ fi
 services+=("${proxy_services[@]}")
 restore_services=("${services[@]}")
 new_proxy=false
-if (( ${#proxy_services[@]} )) && [[ -z "$(compose ps --status running -q source-nnmt)" ]]; then
+if (( ${#proxy_services[@]} )) && [[ -z "$(compose ps --status running -q source-farm-news)" ]]; then
   restore_services=("${services[@]:0:${#services[@]}-1}")
   new_proxy=true
 fi
@@ -40,7 +40,7 @@ rollback(){
  if (( status != 0 )) && [[ $changed == true ]]; then
   if [[ -f $previous ]]; then
    echo 'Restoring previous application images; database migrations are not reversed.' >&2
-   if [[ $new_proxy == true ]]; then compose stop source-nnmt || true; fi
+   if [[ $new_proxy == true ]]; then compose stop source-farm-news || true; fi
    docker compose --env-file "$env_file" --env-file "$previous" "${files[@]}" up -d --wait --wait-timeout 180 "${restore_services[@]}" || true
   else
    echo 'Stopping application services after a failed first deployment.' >&2
