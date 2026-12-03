@@ -6,7 +6,7 @@
 
 Backend là Modular Monolith theo Ports & Adapters. NestJS API và worker BullMQ chạy thành container riêng, dùng chung source và schema. PostgreSQL giữ dữ liệu, snapshot, phiên bản, audit và job. Redis giữ hàng đợi. Bốn proxy nguồn chạy trong network riêng. Caddy phục vụ HTTPS cho web và API. Staging và production có dữ liệu, media và secret riêng trên cùng VPS.
 
-Mỗi lần phát hành dùng ba image backend cùng SHA và một image web riêng. CI build, test và xuất image đã kiểm tra lên GHCR. Infra ghép SHA ở manifest, chạy backup và migrate trước khi rollout. Có timer backup cho cả hai môi trường và có bản backup tiền triển khai. Restic hiện lưu bản sao trên VPS. Khi cần khôi phục toàn máy, kiểm tra snapshot UpCloud trên console. Việc lưu bản sao ngoài VPS là đầu việc vận hành tiếp theo.
+Mỗi lần phát hành dùng ba image backend cùng SHA và một image web riêng. CI build, test và xuất image đã kiểm tra lên GHCR. Infra lấy SHA từ `releases/staging.env` trên `main` để triển khai staging. Sau khi nghiệm thu, ghi cùng bộ SHA vào `releases/production.env` trên `master` và chạy workflow production thủ công. Host chạy backup và migrate trước khi rollout. Có timer backup cho cả hai môi trường và có bản backup tiền triển khai. Restic hiện lưu bản sao trên VPS. Khi cần khôi phục toàn máy, kiểm tra snapshot UpCloud trên console. Việc lưu bản sao ngoài VPS là đầu việc vận hành tiếp theo.
 
 ## Chạy local từ ba repo
 
@@ -46,4 +46,4 @@ Mở `http://localhost:3000` và kiểm tra `http://localhost:4000/api/v1/health
 | M0-T04 | Staging · operator | Kiểm thử rollout một bộ image đã publish và diễn tập rollback trong môi trường kiểm thử. | Biết bộ pin active và previous. Rollback ứng dụng giữ được dữ liệu tương thích. |
 | M0-T05 | Production · read-only | So SHA đã qua staging với manifest production. Mở bài công khai và phát audio từ đường HTTPS. | Trang bài và audio tải được. Manifest và lượt deploy chỉ ra đúng SHA. |
 
-Khi rollout lỗi, xem GitHub Actions và `.release.previous.env`. Rollback image không đảo migration. Nếu sự cố liên quan dữ liệu, operator xác định snapshot và chạy restore drill trên staging trước. [Runbook staging](https://github.com/ThanDongVanHoc/agrido-infra/blob/40d7910/docs/STAGING_RUNBOOK.md) · [Workflow triển khai](https://github.com/ThanDongVanHoc/agrido-infra/blob/40d7910/.github/workflows/deploy.yml)
+Khi rollout lỗi, xem GitHub Actions và `.release.previous.env`. Rollback image không đảo migration. Nếu sự cố liên quan dữ liệu, operator xác định snapshot và chạy restore drill trên staging trước. [Runbook staging](https://github.com/ThanDongVanHoc/agrido-infra/blob/main/docs/STAGING_RUNBOOK.md) · [Workflow triển khai](https://github.com/ThanDongVanHoc/agrido-infra/blob/main/.github/workflows/deploy.yml)

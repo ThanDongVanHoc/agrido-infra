@@ -44,7 +44,7 @@ npm run validate
 docker compose --env-file .env.example --env-file releases/example.env config --quiet
 ```
 
-CI kiểm tra release pins, Compose, shell scripts và cấu hình Caddy. Workflow **Deploy release** dùng hai SHA đã publish qua CI. Khi thay đổi `releases/staging.env` trên nhánh `codex/staging-release`, workflow tự cập nhật staging. Production dùng `workflow_dispatch` và GitHub environment `production`. Host kéo image từ GHCR.
+CI kiểm tra release pins, Compose, shell scripts và cấu hình Caddy. Workflow **Deploy release** dùng hai SHA đã publish qua CI. Staging theo nhánh `main`. Khi `releases/staging.env` thay đổi trên `main`, workflow tự triển khai các image được ghi trong file đó. Production theo nhánh `master`. Sau khi nghiệm thu staging, ghi cùng bộ image vào `releases/production.env` trên `master`, rồi chạy **Deploy release** với nhánh `master` và môi trường `production`. Host kéo image từ GHCR.
 
 ## Staging với khóa SSH giới hạn
 
@@ -52,7 +52,7 @@ Workflow **Deploy release** với environment staging đọc `STAGING_HOST`, `ST
 
 Operator kiểm tra thay đổi hạ tầng trước khi cập nhật bản sao do root sở hữu ở `/opt/agrido-infra`. Chạy `sudo bash scripts/bootstrap-staging-deploy.sh /path/to/key.pub` để cài lệnh deploy và tạo Restic cho dữ liệu staging. Script chỉ chạy khi `.env` dùng project `agrido-staging`. Lần triển khai dùng snapshot đĩa UpCloud và checkpoint Restic mã hóa trên cùng máy. Trước khi dùng production, cấu hình kho Restic ngoài VPS và kiểm tra restore ở môi trường riêng.
 
-Sau khi CI của hai repo ứng dụng thành công, publish các image và dispatch deploy với đúng hai SHA. Workflow kiểm HTTPS cho Web và API, còn Compose chờ Worker báo healthy. Caddy staging trả 404 cho route tệp audio tĩnh cho đến khi API streaming kiểm tra được trạng thái phát hành.
+Sau khi CI của hai repo ứng dụng thành công, publish các image và cập nhật `releases/staging.env` trên `main`. Để triển khai lại bộ image đó, chạy **Deploy release** thủ công với nhánh `main` và môi trường `staging`. Workflow kiểm HTTPS cho Web và API, còn Compose chờ Worker báo healthy. Caddy staging trả 404 cho route tệp audio tĩnh cho đến khi API streaming kiểm tra được trạng thái phát hành.
 
 Trong lúc chờ thiết lập quyền registry, operator có thể nạp trước các image từ commit đã qua CI và tạo marker do root sở hữu `.staging-preloaded-images`. Lệnh deploy đối chiếu SHA trong label image với release manifest. Cách này chỉ áp dụng cho staging. Gỡ marker sau khi workflow có thể đọc các package GHCR.
 

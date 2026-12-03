@@ -1,7 +1,7 @@
 name: Deploy release
 on:
   push:
-    branches: [codex/staging-release]
+    branches: [main]
     paths: [releases/staging.env]
   workflow_dispatch:
     inputs:
@@ -10,49 +10,78 @@ on:
         options: [staging, production]
         default: staging
       web_sha:
-        description: Tested and published web commit SHA
-        required: true
+        description: Optional expected web SHA (must match the branch manifest)
+        required: false
       backend_sha:
-        description: Tested and published backend commit SHA
-        required: true
+        description: Optional expected backend SHA (must match the branch manifest)
+        required: false
 permissions: { contents: read }
 concurrency:
   group: deploy-${{ inputs.environment || 'staging' }}
   cancel-in-progress: false
 jobs:
-  staging:
-    if: github.event_name == 'push' || inputs.environment == 'staging'
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: staging
-    permissions: { contents: read, packages: read }
+    outputs:
+      environment: ${{ steps.release.outputs.environment }}
+      web_sha: ${{ steps.release.outputs.web_sha }}
+      backend_sha: ${{ steps.release.outputs.backend_sha }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '24', cache: npm }
-      - name: Verify infrastructure and release manifest
+      - name: Select and verify the release
+        id: release
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.environment || 'staging' }}
+          INPUT_WEB_SHA: ${{ inputs.web_sha }}
+          INPUT_BACKEND_SHA: ${{ inputs.backend_sha }}
+        run: |
+          set -euo pipefail
+          case "$TARGET_ENVIRONMENT:$GITHUB_REF" in
+            staging:refs/heads/main|production:refs/heads/master) ;;
+            *)
+              echo "::error::Use branch main for staging and branch master for production."
+              exit 1
+              ;;
+          esac
+
+          manifest="releases/$TARGET_ENVIRONMENT.env"
+          node scripts/validate-release.mjs "$manifest"
+          web_sha=$(sed -n 's/^WEB_IMAGE=.*:sha-//p' "$manifest")
+          backend_sha=$(sed -n 's/^API_IMAGE=.*:sha-//p' "$manifest")
+          if [[ ( -n "$INPUT_WEB_SHA" && "$INPUT_WEB_SHA" != "$web_sha" ) ||
+                ( -n "$INPUT_BACKEND_SHA" && "$INPUT_BACKEND_SHA" != "$backend_sha" ) ]]; then
+            echo "::error::The supplied SHAs must match $manifest on this branch."
+            exit 1
+          fi
+          printf 'environment=%s\nweb_sha=%s\nbackend_sha=%s\n' \
+            "$TARGET_ENVIRONMENT" "$web_sha" "$backend_sha" >> "$GITHUB_OUTPUT"
+      - name: Verify infrastructure
         run: |
           npm ci
           npm test
           npm run validate
           node scripts/validate-observability.mjs
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            node scripts/validate-release.mjs releases/staging.env
-            printf 'WEB_SHA=%s\n' "$(sed -n 's/^WEB_IMAGE=.*:sha-//p' releases/staging.env)" >> "$GITHUB_ENV"
-            printf 'BACKEND_SHA=%s\n' "$(sed -n 's/^API_IMAGE=.*:sha-//p' releases/staging.env)" >> "$GITHUB_ENV"
-          fi
+
+  staging:
+    needs: prepare
+    if: needs.prepare.outputs.environment == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    permissions: { contents: read, packages: read }
+    steps:
       - name: Deploy staging over a restricted SSH key
         env:
-          INPUT_WEB_SHA: ${{ inputs.web_sha }}
-          INPUT_BACKEND_SHA: ${{ inputs.backend_sha }}
+          WEB_SHA: ${{ needs.prepare.outputs.web_sha }}
+          BACKEND_SHA: ${{ needs.prepare.outputs.backend_sha }}
           REGISTRY_TOKEN: ${{ github.token }}
           DEPLOY_KEY: ${{ secrets.STAGING_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
           DEPLOY_HOST: ${{ vars.STAGING_HOST }}
         run: |
           set -euo pipefail
-          WEB_SHA=${INPUT_WEB_SHA:-${WEB_SHA:-}}
-          BACKEND_SHA=${INPUT_BACKEND_SHA:-${BACKEND_SHA:-}}
           [[ "$WEB_SHA" =~ ^[0-9a-f]{40}$ && "$BACKEND_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$DEPLOY_HOST" =~ ^[0-9.]+$ && -n "$DEPLOY_KEY" && -n "$KNOWN_HOSTS" ]]
           ssh_dir=$(mktemp -d)
@@ -62,8 +91,10 @@ jobs:
             ssh -T -i "$ssh_dir/deploy" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
               -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
               "agrido-deploy@$DEPLOY_HOST" deploy
+
   production:
-    if: inputs.environment == 'production'
+    needs: prepare
+    if: github.event_name == 'workflow_dispatch' && needs.prepare.outputs.environment == 'production'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
@@ -71,8 +102,8 @@ jobs:
     steps:
       - name: Deploy production over a restricted SSH key
         env:
-          WEB_SHA: ${{ inputs.web_sha }}
-          BACKEND_SHA: ${{ inputs.backend_sha }}
+          WEB_SHA: ${{ needs.prepare.outputs.web_sha }}
+          BACKEND_SHA: ${{ needs.prepare.outputs.backend_sha }}
           REGISTRY_TOKEN: ${{ github.token }}
           DEPLOY_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}

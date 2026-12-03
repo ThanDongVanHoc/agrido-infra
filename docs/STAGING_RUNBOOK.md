@@ -4,7 +4,7 @@ The staging VPS runs Web, API, Worker, Caddy, PostgreSQL and Redis. A separate C
 
 ## Release
 
-Publish the tested commits using each application repository's release workflow. Update the four commit-tagged images in `releases/staging.env`. The staging branch deploy workflow verifies the manifest, uses restricted SSH and pulls GHCR images with the short-lived GitHub Actions token. The deploy script backs up the active database and media, applies forward migrations, verifies Web and API readiness and waits for PostgreSQL, Redis and Worker health. Database migrations should remain compatible with the previous images across rollback.
+Publish the tested commits using each application repository's release workflow. Update the four commit-tagged images in `releases/staging.env` on `main`. The staging deployment workflow verifies the manifest, uses restricted SSH and pulls GHCR images with the short-lived GitHub Actions token. The deploy script backs up the active database and media, applies forward migrations, verifies Web and API readiness and waits for PostgreSQL, Redis and Worker health. Database migrations should remain compatible with the previous images across rollback.
 
 ## Separate production stack
 

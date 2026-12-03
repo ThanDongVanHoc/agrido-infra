@@ -1,7 +1,7 @@
 name: Infrastructure CI
 on:
   push:
-    branches: [main, architecture, codex/staging-release, mvp-release]
+    branches: [main, master]
   pull_request:
 permissions: { contents: read }
 jobs:

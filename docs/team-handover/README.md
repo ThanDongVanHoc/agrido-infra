@@ -8,12 +8,12 @@
 
 | Repo | Nhánh dùng làm gốc phát triển | Mốc production | Phạm vi |
 | --- | --- | --- | --- |
-| [agrido-backend](https://github.com/ThanDongVanHoc/agrido-backend/tree/mvp-release) | `mvp-release` | [af45fdb](https://github.com/ThanDongVanHoc/agrido-backend/commit/af45fdbb3a5fc784943df0490cf6453f760d3165) | API, worker, proxy nguồn, Prisma, OpenAPI |
-| [agrido-web](https://github.com/ThanDongVanHoc/agrido-web/tree/mvp-release) | `mvp-release` | [e335a80](https://github.com/ThanDongVanHoc/agrido-web/commit/e335a8038844e30a6f66d3b1f85524b37246388e) | Web người đọc và trang quản trị |
-| [agrido-infra](https://github.com/ThanDongVanHoc/agrido-infra/tree/mvp-release) | `mvp-release` | [40d7910](https://github.com/ThanDongVanHoc/agrido-infra/commit/40d7910) | Compose, phát hành, giám sát, sao lưu |
-| [Tài liệu bàn giao](https://github.com/ThanDongVanHoc/agrido-infra/tree/mvp-release/docs/team-handover) | `mvp-release` | — | Tài liệu, luồng test và kịch bản demo |
+| [agrido-backend](https://github.com/ThanDongVanHoc/agrido-backend/tree/main) | `main` | [af45fdb](https://github.com/ThanDongVanHoc/agrido-backend/commit/af45fdbb3a5fc784943df0490cf6453f760d3165) | API, worker, proxy nguồn, Prisma, OpenAPI |
+| [agrido-web](https://github.com/ThanDongVanHoc/agrido-web/tree/main) | `main` | [e335a80](https://github.com/ThanDongVanHoc/agrido-web/commit/e335a8038844e30a6f66d3b1f85524b37246388e) | Web người đọc và trang quản trị |
+| [agrido-infra](https://github.com/ThanDongVanHoc/agrido-infra/tree/main) | `main` | [40d7910](https://github.com/ThanDongVanHoc/agrido-infra/commit/40d7910) | Compose, phát hành, giám sát, sao lưu |
+| [Tài liệu bàn giao](https://github.com/ThanDongVanHoc/agrido-infra/tree/main/docs/team-handover) | `main` | — | Tài liệu, luồng test và kịch bản demo |
 
-Bắt đầu từ `mvp-release`, tạo `feature/<tên>-<ticket>` và mở PR về `mvp-release`. CI kiểm tra nhánh này khi push và khi mở PR. Repo `Agrido` gốc giữ lịch sử monorepo và bài nộp. Bộ image của bản đang chạy được ghi trong [manifest production](https://github.com/ThanDongVanHoc/agrido-infra/blob/40d7910/releases/production.env). [Lượt triển khai production](https://github.com/ThanDongVanHoc/agrido-infra/actions/runs/46238841061)
+Bắt đầu từ `main`, tạo `feature/<tên>-<ticket>` và mở PR về `main`. CI kiểm tra khi mở PR và khi push lên `main` hoặc `master`. Staging theo `main`. Production theo `master` và chỉ triển khai khi người vận hành chạy workflow sau khi nghiệm thu staging. Bộ image của bản chạy production được ghi trong [manifest production](https://github.com/ThanDongVanHoc/agrido-infra/blob/master/releases/production.env). Repo `Agrido` gốc giữ lịch sử monorepo và bài nộp. [Lượt triển khai production](https://github.com/ThanDongVanHoc/agrido-infra/actions/runs/46238841061)
 
 ## Người nhận bàn giao
 

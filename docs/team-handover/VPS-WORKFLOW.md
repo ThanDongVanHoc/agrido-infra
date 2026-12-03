@@ -38,7 +38,7 @@ Get-Content "$env:USERPROFILE\.ssh\agrido_thang.pub"
 
 Sau khi vào VPS, chạy `whoami` và `ls -1 ~/projects`. Tên người dùng phải trùng tài khoản ở bảng. Có thể mở `~/projects/agrido-backend` bằng trình soạn thảo qua SSH. VS Code Remote SSH có thể cần tắt bớt extension tùy mức RAM thực tế. Nano và Vim sẵn trên máy. [Kết nối VS Code qua SSH](https://code.visualstudio.com/docs/remote/ssh)
 
-Để mở tài liệu đã chép cùng workspace, dùng `git -C ~/projects/agrido-infra show mvp-release:docs/team-handover/README.md`.
+Để mở tài liệu mới nhất, chạy `git -C ~/projects/agrido-infra fetch origin` rồi dùng `git -C ~/projects/agrido-infra show origin/main:docs/team-handover/README.md`.
 
 ## Xác thực GitHub và mở PR
 
@@ -51,20 +51,20 @@ git config --global core.sshCommand "ssh -o IdentitiesOnly=yes -i $HOME/.ssh/agr
 ssh -o IdentitiesOnly=yes -i "$HOME/.ssh/agrido_github" -T git@github.com
 ```
 
-Thông báo GitHub xác thực thành công xác nhận key đã đăng ký. Sau đó mở repo và tạo nhánh. Cả ba repo dùng `mvp-release` làm nhánh đích của PR. Ví dụ dưới đây dành cho backend.
+Thông báo GitHub xác thực thành công xác nhận key đã đăng ký. Sau đó mở repo và tạo nhánh. Cả ba repo dùng `main` làm nhánh đích của PR. Ví dụ dưới đây dành cho backend.
 
 ```bash
 cd ~/projects/agrido-backend
 git status --short --branch
 git fetch origin
-git switch -c feature/khuong-m2-12 origin/mvp-release
+git switch -c feature/khuong-m2-12 origin/main
 git diff
 git add -- path/to/changed-file.ts
 git commit -m "Describe the change"
 git push -u origin HEAD
 ```
 
-Mở PR trên GitHub. Ghi cách tái hiện, API bị ảnh hưởng, môi trường và kết quả test. Đợi review và check xanh. Tính phụ trách promote bản đã kiểm tra qua staging.
+Mở PR trên GitHub. Ghi cách tái hiện, API bị ảnh hưởng, môi trường và kết quả test. Đợi review và check xanh. Tính phụ trách triển khai lên staging từ `main` và phát hành lên production từ `master` sau khi nghiệm thu.
 
 **Quyền GitHub hiện tại.** Cả năm có quyền trên backend và web. `phongcp` chưa xuất hiện trong danh sách cộng tác viên của infra. Phong có bản clone trong workspace để xem cấu hình. Khi cần PR trực tiếp ở repo infra, Tính xử lý quyền trên GitHub.
 
