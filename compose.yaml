@@ -68,6 +68,7 @@ services:
       AGRIDO_SERVICE: api
       AGRIDO_SUMMARY_ADAPTER: '${AGRIDO_SUMMARY_ADAPTER:-}'
       AGRIDO_TTS_ADAPTER: '${AGRIDO_TTS_ADAPTER:-}'
+      VIENEU_VOICE: '${VIENEU_VOICE:-north}'
       TRUST_PROXY_HOPS: '1'
       RESET_ENVELOPE_KEY_FILE: /run/secrets/reset_envelope_key
       PAGE_CURSOR_KEY_FILE: /run/secrets/page_cursor_key
@@ -125,6 +126,10 @@ services:
       INGEST_APPROVED_CONNECTORS: '${INGEST_APPROVED_CONNECTORS:-}'
       AGRIDO_SUMMARY_ADAPTER: '${AGRIDO_SUMMARY_ADAPTER:-}'
       AGRIDO_TTS_ADAPTER: '${AGRIDO_TTS_ADAPTER:-}'
+      VIENEU_VOICE: '${VIENEU_VOICE:-north}'
+      VIENEU_URL: '${VIENEU_URL:-http://vieneu:8000}'
+      VIENEU_TRANSPORT: '${VIENEU_TRANSPORT:-wav}'
+      VIENEU_TOKEN_FILE: '${VIENEU_TOKEN_FILE:-}'
       AGRIDO_AUTO_PUBLISH: '${AGRIDO_AUTO_PUBLISH:-0}'
       AGRIDO_GEMINI_WRITER: '${AGRIDO_GEMINI_WRITER:-}'
       AGRIDO_GEMINI_VERIFIER: '${AGRIDO_GEMINI_VERIFIER:-}'
@@ -138,6 +143,7 @@ services:
     networks:
       data_net: {}
       worker_egress: { gw_priority: 1 }
+      tts_net: {}
     volumes:
       - ${AGRIDO_AUDIO_DIR:?Set AGRIDO_AUDIO_DIR}:/srv/audio
       - ${AGRIDO_RAW_DIR:?Set AGRIDO_RAW_DIR}:/srv/raw
@@ -162,6 +168,28 @@ services:
     mem_limit: 640m
     cpus: 0.75
     pids_limit: 256
+    logging: *default-logging
+    restart: unless-stopped
+
+  vieneu:
+    profiles: [vieneu]
+    build: ./services/vieneu
+    init: true
+    networks: [tts_net]
+    read_only: true
+    tmpfs: [/tmp:size=32m]
+    # The model is bundled into the image at build time.
+    environment:
+      HF_HUB_OFFLINE: '1'
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    mem_limit: 7168m
+    cpus: 2.0
+    pids_limit: 128
     logging: *default-logging
     restart: unless-stopped
 
@@ -241,6 +269,7 @@ networks:
   edge_net: {}
   app_net: { internal: true }
   data_net: { internal: true }
+  tts_net: { internal: true }
   worker_egress: { internal: '${AGRIDO_WORKER_EGRESS_INTERNAL:-true}' }
 
 volumes:

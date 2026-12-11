@@ -2,14 +2,17 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { parse } from 'yaml';
 const config = parse(readFileSync('compose.yaml', 'utf8'));
-for (const name of ['api', 'worker', 'postgres', 'redis'])
+for (const name of ['api', 'worker', 'postgres', 'redis', 'vieneu'])
   assert.equal(config.services[name].ports, undefined, `${name} must not publish host ports`);
-for (const name of ['web', 'api', 'worker', 'postgres', 'redis']) {
+for (const name of ['web', 'api', 'worker', 'postgres', 'redis', 'vieneu']) {
   assert.ok(config.services[name].healthcheck);
   assert.ok(config.services[name].mem_limit);
   assert.ok(config.services[name].logging);
 }
 assert.equal(config.networks.data_net.internal, true);
+assert.equal(config.networks.tts_net.internal, true);
+assert.deepEqual(config.services.vieneu.networks, ['tts_net']);
+assert.deepEqual(config.services.vieneu.profiles, ['vieneu']);
 assert.ok(config.services.worker.networks.worker_egress);
 for (const service of ['web', 'api', 'postgres', 'redis', 'migrator']) {
   const networks = config.services[service].networks;

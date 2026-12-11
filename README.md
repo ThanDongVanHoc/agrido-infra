@@ -23,6 +23,72 @@ Copy `.env.example` thành `.env`, đặt domain và đường dẫn data/secret
 
 Cấu hình `/etc/agrido/backup.env` do operator sở hữu với `RESTIC_REPOSITORY` và `RESTIC_PASSWORD_FILE`; khởi tạo repository restic ngoài VPS trước rollout. Không commit file này. Script backup phải thành công trước migration. Thiết lập lịch backup riêng bằng systemd timer hoặc công cụ vận hành, theo dõi kết quả và diễn tập restore trên staging; bản nền chưa bật lịch trên VPS thực tế.
 
+## VieNeu-TTS cho demo
+
+Space ZeroGPU riêng tư của AgriDo chạy VieNeu-TTS v3 Turbo từ
+`services/vieneu-zerogpu/`. Mở [AgriDo VieNeu TTS](https://huggingface.co/spaces/tlinh1405/agrido-vieneu-tts)
+trong tài khoản có quyền đọc Space để nghe thử.
+
+Khi dùng endpoint này từ staging, đặt trong `.env` của VPS.
+
+```dotenv
+AGRIDO_TTS_ADAPTER=vieneu
+VIENEU_URL=https://tlinh1405-agrido-vieneu-tts.hf.space
+VIENEU_TRANSPORT=gradio
+VIENEU_VOICE=north
+VIENEU_TOKEN_FILE=/run/providers/vieneu_token
+```
+
+Operator lưu token Hugging Face chỉ đọc Space trong thư mục `providers` của
+VPS rồi rollout API và worker. Worker cần đường ra HTTPS. Compute ZeroGPU
+được cấp theo hàng đợi và quota của Hugging Face. Dùng endpoint này cho demo
+và kiểm thử, còn môi trường cần chạy đều dùng container CPU riêng.
+
+## VieNeu-TTS bằng container CPU
+
+VieNeu-TTS v3 Turbo chạy ONNX trên CPU Linux trong container `vieneu`. Worker
+gọi HTTP qua mạng Docker riêng `tts_net`. Image tải model công khai lúc build
+và chạy offline sau đó. Một lần thử với 2.000 ký tự dùng khoảng 5,2 GiB RAM
+ở đỉnh. Compose đặt giới hạn 2 vCPU và 7 GiB RAM. VPS AgriDo hiện có
+khoảng 4 GiB RAM dùng chung, vì vậy dùng một Linux host riêng với ít nhất
+8 GiB RAM cho container CPU, hoặc chỉ bật profile khi hệ thống được nâng cấp.
+
+Với máy đã đủ RAM để chạy cả worker và VieNeu, build và kiểm tra service
+trước khi bật adapter. Giữ các file Compose bổ sung của môi trường nếu có.
+
+```bash
+docker compose --env-file .env --env-file .release.env up -d --build --wait --wait-timeout 150 vieneu
+```
+
+Sau khi các image API và worker chứa adapter VieNeu theo quy trình release
+bên dưới, đặt các giá trị sau trong `.env` staging và chạy rollout.
+
+```dotenv
+AGRIDO_TTS_ADAPTER=vieneu
+VIENEU_URL=http://vieneu:8000
+VIENEU_TRANSPORT=wav
+VIENEU_VOICE=north
+```
+
+Kiểm tra worker đã kết nối được sau rollout.
+
+```bash
+docker compose --env-file .env --env-file .release.env exec -T worker \
+  node -e "fetch('http://vieneu:8000/healthz').then(async r=>{if(!r.ok)process.exit(1);console.log(await r.json())}).catch(()=>process.exit(1))"
+```
+
+`north` là Mai Anh, `central` là Ngọc Trân và `south` là Thùy Dung. Tạo audio
+cho một bản tin đã duyệt, kiểm tra job thành công rồi phát preview trong
+admin. Khi đổi preset, redeploy API và worker để áp dụng cho job mới.
+Khi quay về eSpeak, chờ job VieNeu đang chạy hoặc đang chờ hoàn tất rồi đặt
+`AGRIDO_TTS_ADAPTER=espeak-ng` và rollout.
+
+Nếu host riêng, chạy container với `VIENEU_TOKEN` do operator cấp, đặt HTTPS ở
+reverse proxy của host đó và trỏ `VIENEU_URL` đến HTTPS origin. Lưu cùng giá
+trị token tại thư mục `providers` của VPS và cấu hình
+`VIENEU_TOKEN_FILE=/run/providers/vieneu_token` cho worker. Worker cần đường
+ra mạng đã cấu hình của môi trường.
+
 ## Phát hành một phiên bản
 
 1. CI web và backend phải thành công ở đúng commit.
