@@ -2,7 +2,12 @@ name: ${AGRIDO_PROJECT_NAME:-agrido-prod}
 
 x-logging: &default-logging
   driver: json-file
-  options: { max-size: '20m', max-file: '5', labels: 'com.docker.compose.project,com.docker.compose.service' }
+  options:
+    {
+      max-size: '20m',
+      max-file: '5',
+      labels: 'com.docker.compose.project,com.docker.compose.service',
+    }
 
 services:
   caddy:
@@ -68,6 +73,7 @@ services:
       AGRIDO_SERVICE: api
       AGRIDO_SUMMARY_ADAPTER: '${AGRIDO_SUMMARY_ADAPTER:-}'
       AGRIDO_TTS_ADAPTER: '${AGRIDO_TTS_ADAPTER:-}'
+      INGEST_APPROVED_CONNECTORS: '${INGEST_APPROVED_CONNECTORS:-}'
       TRUST_PROXY_HOPS: '1'
       RESET_ENVELOPE_KEY_FILE: /run/secrets/reset_envelope_key
       PAGE_CURSOR_KEY_FILE: /run/secrets/page_cursor_key

@@ -63,3 +63,7 @@ Trong lúc chờ thiết lập quyền registry, operator có thể nạp trư�
 Trước khi mở tên miền, xác minh gửi email khôi phục, sao lưu và phục hồi dữ liệu ngoài VPS, sau đó kiểm tra luồng người đọc và biên tập với dữ liệu thật. Một Caddy duy nhất định tuyến hai hostname bằng `caddy/Caddyfile.shared-edge`. Cài `compose.shared-edge.yaml` ở thư mục staging để Caddy giữ kết nối vào mạng production qua các lần cập nhật. Sau khi kiểm tra URL Web và API qua HTTPS, đánh dấu `.public-release` trong thư mục production.
 
 Cài `deploy.sh`, `backup.sh` và `validate-release.mjs` trong `/opt/agrido-production/scripts`. Đăng ký khóa SSH riêng cho GitHub environment production với forced command `sudo -n /usr/local/sbin/agrido-production-deploy` trỏ vào `scripts/production-ssh-deploy.sh`. Chỉ cấp sudo cho lệnh đó. Đặt `PRODUCTION_HOST`, `PRODUCTION_SSH_KEY` và `PRODUCTION_KNOWN_HOSTS` trong environment production. Mỗi lần deploy sao lưu qua cấu hình `/etc/agrido/production-backup.env`, cập nhật các container production rồi kiểm tra HTTPS. Caddy và staging dùng cấu hình riêng.
+
+## Content Radar trên VPS
+
+Xem [hướng dẫn triển khai thu thập nguồn](docs/CONTENT_RADAR_VPS.md) để cấu hình allowlist cho API/worker, mạng source proxy, truy cập báo gốc và kiểm tra sau rollout. Môi trường VPS dùng Docker service names, không dùng địa chỉ proxy localhost của máy Windows.
