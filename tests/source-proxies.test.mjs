@@ -27,4 +27,3 @@ test('VPS source policy is shared by API and worker and both can reach internal 
   }
   assert.equal(base.services.api.networks.includes('worker_egress'), false);
 });
-
