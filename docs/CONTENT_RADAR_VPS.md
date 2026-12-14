@@ -4,11 +4,11 @@ Branch bàn giao chung: `codex/content-radar-vps` trong ba repo. API, worker và
 
 ## Cấu hình môi trường
 
-Giữ domain HTTPS, secrets và đường dẫn Linux theo `.env.example`/runbook. Để bật tám báo và tin Thức ăn Chăn nuôi, đặt trong `.env` riêng của VPS:
+Giữ domain HTTPS, secrets và đường dẫn Linux theo `.env.example`/runbook. Để bật các báo và nguồn chuyên ngành, đặt trong `.env` riêng của VPS:
 
 ```dotenv
 AGRIDO_WORKER_EGRESS_INTERNAL=false
-INGEST_APPROVED_CONNECTORS=news-cantho-v1,news-gialai-v1,news-hatinh-v1,news-quangninh-v1,news-laocai-v1,news-sggp-v1,news-thanhhoa-v1,news-nnmt-v1,proxy-farm-news-v1
+INGEST_APPROVED_CONNECTORS=news-cantho-v1,news-gialai-v1,news-hatinh-v1,news-quangninh-v1,news-laocai-v1,news-sggp-v1,news-thanhhoa-v1,news-nnmt-v1,news-khuyennong-trongtrot-v1,news-khuyennong-dichhai-v1,news-congthuong-giaca-v1,news-chinhphu-nongnghiep-v1,news-vasep-v1,proxy-farm-news-v1
 ```
 
 Đây là cấu hình bật thu thập chủ động, không thay đổi mặc định đóng của `.env.example`. Không đặt `INGEST_PROXY_BASE_URLS` thành `127.0.0.1:4101`–`4104`: trong container, địa chỉ đó là chính container. Backend tự dùng DNS `source-farm-news:4100` và các service tương ứng. Compose overlay nối cả API và worker vào `proxy_net`; API dùng để kiểm tra readiness, worker lấy dữ liệu. Chỉ worker/proxy có đường outbound; PostgreSQL/Redis vẫn ở mạng nội bộ, các proxy không mở cổng host.
@@ -43,3 +43,17 @@ docker compose --env-file .env --env-file /path/to/release.env \
 - Sửa ngày đăng/thu thập lại ảnh cho dữ liệu cũ là thao tác riêng qua `dist/scripts/refresh-publisher-evidence.js --source-id <UUID> --report /tmp/plan.json`; mặc định dry-run, có kiểm tra host và dữ liệu. Xem kế hoạch trước khi thêm `--apply --actor-email <email-admin-thật>`.
 
 Bản cập nhật này được chuẩn bị và kiểm tra tại local; chưa chạy deployment hay migration trên VPS thực tế.
+
+## Nguồn bổ sung phục vụ nông dân (14/12/2026)
+
+| Connector                      | Công dụng                                                   | Chu kỳ đề xuất (phút) | maxItems |
+| ------------------------------ | ----------------------------------------------------------- | --------------------: | -------: |
+| `news-khuyennong-trongtrot-v1` | Quy trình trồng trọt, chăm sóc, phục hồi sản xuất           |                  1440 |       12 |
+| `news-khuyennong-dichhai-v1`   | Dịch bệnh, sâu hại, hạn hán và ứng phó thiên tai            |                   180 |       12 |
+| `news-congthuong-giaca-v1`     | Giá lúa/gạo, cà phê, tiêu, heo và nông sản; lọc bỏ vàng/bạc |                    60 |       20 |
+| `news-chinhphu-nongnghiep-v1`  | Chính sách, hỗ trợ và quản lý sản xuất nông nghiệp          |                   360 |       12 |
+| `news-vasep-v1`                | Thị trường/đầu ra tôm cá và thủy sản xuất khẩu              |                   180 |       12 |
+
+Các connector nằm trong danh sách động của API/UI. Sau rollout và cập nhật allowlist ở trên, tạo nguồn từ UI bằng đúng endpoint connector cung cấp, chạy Kiểm tra kết nối, rồi bật tự thu thập. Database nguồn local không tự chuyển sang VPS. Không tạo lại nguồn QA đã lưu trữ.
+
+Kiểm tra cả việc trích nội dung và ngày đăng trên bài, không chỉ HTTP 200. Tài liệu kỹ thuật có thể là bài cũ còn hữu ích: giữ ngày gốc, không đổi thành ngày crawl. Thông tin giá là bản tin tham khảo có ngày và địa bàn của nguồn; không coi đó là giá giao dịch bảo đảm tại ruộng. Chuyên mục dịch hại là thông tin chuyên môn, không thay thế hệ thống cảnh báo khẩn theo thời gian thực.
