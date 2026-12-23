@@ -21,6 +21,10 @@ cp .env "$previous"
 names=$(sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' "$release" | paste -sd '|')
 grep -vE "^($names)=" .env > "$candidate" || true
 grep -E '^[A-Z]' "$release" >> "$candidate"
+# A release file written before enable-ai.sh ran must not turn the AI features off.
+if grep -q '^COMPOSE_FILE=.*compose\.ai\.yaml' .env; then
+  sed -i '/compose\.ai\.yaml/!s/^COMPOSE_FILE=.*/&:compose.ai.yaml/' "$candidate"
+fi
 chmod 0600 "$candidate" "$previous"
 finish(){
   status=$?
