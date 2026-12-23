@@ -21,4 +21,13 @@ for (const service of ['web', 'api', 'postgres', 'redis', 'migrator']) {
 assert.match(config.services.api.image, /API_IMAGE/);
 assert.match(config.services.worker.image, /WORKER_IMAGE/);
 assert.match(config.services.migrator.image, /MIGRATOR_IMAGE/);
+const ai = parse(readFileSync('compose.ai.yaml', 'utf8'), { merge: true });
+for (const name of ['api', 'worker']) {
+  assert.match(ai.services[name].environment.GROQ_API_KEY_FILE, /^\/run\/secrets\//);
+  assert.equal(ai.services[name].ports, undefined);
+}
+assert.deepEqual(Object.keys(ai.services.api.networks), ['ai_egress']);
+const single = parse(readFileSync('compose.single-vm.yaml', 'utf8'));
+assert.equal(single.services.studio.ports, undefined);
+assert.equal(single.services.studio.network_mode, 'service:web');
 console.log('Compose ownership, health and exposure checks passed');

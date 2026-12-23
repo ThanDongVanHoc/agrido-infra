@@ -13,3 +13,4 @@ test-results/
 .release.env
 .release.previous.env
 *.dump
+HANDOFF.md

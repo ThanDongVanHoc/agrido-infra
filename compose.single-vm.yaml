@@ -1,0 +1,26 @@
+# One VM running the whole product: adds the staff video studio and a PostgreSQL with pgvector.
+# Select it in .env, for example:
+# COMPOSE_FILE=compose.yaml:compose.source-proxies.yaml:compose.single-vm.yaml
+services:
+  web:
+    environment:
+      AGRIDO_VIDEO_STUDIO_URL: http://127.0.0.1:8896
+
+  studio:
+    image: ${STUDIO_IMAGE:?Set STUDIO_IMAGE}
+    init: true
+    # Shares the web container's network, so only the signed-in staff route can reach it.
+    network_mode: service:web
+    depends_on:
+      web: { condition: service_started }
+    volumes:
+      - ${AGRIDO_VIDEO_JOBS_DIR:?Set AGRIDO_VIDEO_JOBS_DIR}:/app/tools/article-video/jobs:ro
+    mem_limit: 256m
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options: { max-size: '5m', max-file: '3' }
+    restart: unless-stopped
+
+  postgres:
+    image: ${POSTGRES_IMAGE:?Set POSTGRES_IMAGE}

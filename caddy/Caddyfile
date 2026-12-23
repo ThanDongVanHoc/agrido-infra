@@ -1,6 +1,14 @@
 {$AGRIDO_DOMAIN} {
     encode zstd gzip
 
+    header {
+        Strict-Transport-Security "max-age=2592000"
+        X-Content-Type-Options nosniff
+        X-Frame-Options SAMEORIGIN
+        Referrer-Policy strict-origin-when-cross-origin
+        -X-Powered-By
+    }
+
     handle_path /media/audio/* {
         root * /srv/audio/published
         header Cache-Control "no-store, max-age=0"

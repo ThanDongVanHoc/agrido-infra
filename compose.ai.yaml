@@ -1,0 +1,42 @@
+# AI providers. Add this file to COMPOSE_FILE only after scripts/enable-ai.sh has checked the keys.
+# The API needs the same models as the worker, and its own way out, to answer chatbot questions.
+x-ai: &ai
+  AGRIDO_EDITOR_AI_PROVIDER: '${AGRIDO_EDITOR_AI_PROVIDER:-groq}'
+  AGRIDO_EDITOR_VERIFIER_PROVIDER: '${AGRIDO_EDITOR_VERIFIER_PROVIDER:-groq}'
+  AGRIDO_EDITOR_FALLBACK_PROVIDER: openrouter
+  AGRIDO_CHATBOT_AI_PROVIDER: '${AGRIDO_CHATBOT_AI_PROVIDER:-groq}'
+  AGRIDO_EVENT_AI_ENABLED: '${AGRIDO_EVENT_AI_ENABLED:-1}'
+  AGRIDO_EVENT_AI_PROVIDER: '${AGRIDO_EVENT_AI_PROVIDER:-groq}'
+  AGRIDO_EVENT_FALLBACK_PROVIDER: openrouter
+  AGRIDO_OPENROUTER_WRITER: '${AGRIDO_OPENROUTER_WRITER:-nvidia/nemotron-3.5-super-vl:free}'
+  AGRIDO_OPENROUTER_VERIFIER: '${AGRIDO_OPENROUTER_VERIFIER:-liquid/lfm-3-1.7b:free}'
+  AGRIDO_SEMANTIC_ENABLED: '${AGRIDO_SEMANTIC_ENABLED:-0}'
+  AGRIDO_CHATBOT_SEMANTIC_ENABLED: '${AGRIDO_CHATBOT_SEMANTIC_ENABLED:-0}'
+  AGRIDO_EMBEDDING_PROVIDER: cloudflare
+  CLOUDFLARE_ACCOUNT_ID: '${CLOUDFLARE_ACCOUNT_ID:-}'
+  GROQ_API_KEY_FILE: /run/secrets/groq_api_key
+  OPENROUTER_API_KEY_FILE: /run/secrets/openrouter_api_key
+  CLOUDFLARE_API_TOKEN_FILE: /run/secrets/cloudflare_api_token
+
+services:
+  api:
+    environment: *ai
+    secrets: [groq_api_key, openrouter_api_key, cloudflare_api_token]
+    networks:
+      ai_egress: { gw_priority: 1 }
+  worker:
+    environment:
+      <<: *ai
+      AGRIDO_AUTO_DRAFT: '${AGRIDO_AUTO_DRAFT:-1}'
+    secrets: [groq_api_key, openrouter_api_key, cloudflare_api_token]
+
+networks:
+  ai_egress: {}
+
+secrets:
+  groq_api_key:
+    file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/providers/groq_api_key
+  openrouter_api_key:
+    file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/providers/openrouter_api_key
+  cloudflare_api_token:
+    file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/providers/cloudflare_api_token
