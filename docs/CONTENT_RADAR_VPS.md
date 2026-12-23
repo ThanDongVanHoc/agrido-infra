@@ -57,3 +57,7 @@ Bản cập nhật này được chuẩn bị và kiểm tra tại local; chưa 
 Các connector nằm trong danh sách động của API/UI. Sau rollout và cập nhật allowlist ở trên, tạo nguồn từ UI bằng đúng endpoint connector cung cấp, chạy Kiểm tra kết nối, rồi bật tự thu thập. Database nguồn local không tự chuyển sang VPS. Không tạo lại nguồn QA đã lưu trữ.
 
 Kiểm tra cả việc trích nội dung và ngày đăng trên bài, không chỉ HTTP 200. Tài liệu kỹ thuật có thể là bài cũ còn hữu ích: giữ ngày gốc, không đổi thành ngày crawl. Thông tin giá là bản tin tham khảo có ngày và địa bàn của nguồn; không coi đó là giá giao dịch bảo đảm tại ruộng. Chuyên mục dịch hại là thông tin chuyên môn, không thay thế hệ thống cảnh báo khẩn theo thời gian thực.
+
+### Khởi tạo catalog trên database mới
+
+Backend `npm run db:seed` tạo 17 nguồn mẫu ở trạng thái tạm dừng, bảo toàn cấu hình nguồn đã tồn tại. Catalog gồm các luồng báo bên trên, hai nguồn thời tiết Cần Thơ/Open-Meteo bốn khu vực và nguồn thủy văn. Nếu cần ba nguồn thời tiết/thủy văn, bổ sung `open-meteo-can-tho-v1,proxy-open-meteo-v1,proxy-nchmf-v1` vào allowlist của API và worker. Kiểm tra kết nối rồi bật lịch qua UI. Database đã có nguồn không yêu cầu chạy lại seed; dữ liệu test lịch sử được import riêng.
