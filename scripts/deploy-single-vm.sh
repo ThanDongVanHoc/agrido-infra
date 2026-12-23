@@ -44,6 +44,9 @@ docker compose up -d --wait --wait-timeout 120 postgres redis
 bash "$scripts/rehearse-restore.sh" "$backup"
 docker compose run --rm -T migrator < /dev/null
 docker compose up -d --wait --wait-timeout 180 --remove-orphans
+# Compose does not notice edits inside the mounted Caddyfile.
+docker compose exec -T caddy caddy validate --config /etc/caddy/Caddyfile < /dev/null > /dev/null 2>&1
+docker compose restart caddy
 domain=$(sed -n 's/^AGRIDO_DOMAIN=//p' .env | tail -n 1)
 for path in /health /api/v1/health/ready / /api/v1/articles; do
   curl --fail --silent --show-error --max-time 15 --retry 10 --retry-all-errors --retry-delay 3 \
