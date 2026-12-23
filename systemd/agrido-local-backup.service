@@ -1,0 +1,10 @@
+[Unit]
+Description=Keep recent AgriDo database and media copies on this machine
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# Set AGRIDO_ROOT to the checkout that holds compose.yaml and .env.
+EnvironmentFile=/etc/agrido/local-backup.env
+ExecStart=/usr/bin/bash ${AGRIDO_ROOT}/scripts/backup-local.sh

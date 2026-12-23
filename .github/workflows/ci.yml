@@ -20,6 +20,8 @@ jobs:
       - run: docker compose --env-file .env.example --env-file releases/example.env config --quiet
       - run: docker compose --env-file .env.example --env-file releases/example.env -f compose.yaml -f compose.shared-edge.yaml config --quiet
       - run: docker compose --env-file .env.example --env-file releases/example.env -f compose.yaml -f compose.source-proxies.yaml config --quiet
+      - run: docker compose --env-file .env.example --env-file releases/example.env --env-file releases/single-vm.example.env -f compose.yaml -f compose.source-proxies.yaml -f compose.single-vm.yaml config --quiet
+      - run: docker compose --env-file .env.example --env-file releases/example.env --env-file releases/single-vm.example.env -f compose.yaml -f compose.single-vm.yaml -f compose.ai.yaml config --quiet
       - name: Validate reverse proxy configurations
         run: |
           docker run --rm -e AGRIDO_DOMAIN=agrido.example.com -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10 caddy validate --config /etc/caddy/Caddyfile

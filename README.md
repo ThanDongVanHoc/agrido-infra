@@ -2,6 +2,8 @@
 
 Cấu hình triển khai của [agrido-web](https://github.com/ThanDongVanHoc/agrido-web) và [agrido-backend](https://github.com/ThanDongVanHoc/agrido-backend). Repo này tiêu thụ Docker images, không build source ứng dụng.
 
+Chạy toàn bộ trên một máy ảo: xem [hướng dẫn một máy](docs/SINGLE_VM.vi.md).
+
 ## Cấu trúc
 
 ```text
