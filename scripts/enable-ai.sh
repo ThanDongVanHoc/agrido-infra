@@ -33,10 +33,13 @@ accepts(){
   echo "$label: ok"
 }
 accepts Groq "${given[GROQ_API_KEY]}" https://api.groq.com/openai/v1/models
-accepts OpenRouter "${given[OPENROUTER_API_KEY]}" https://openrouter.ai/api/v1/key
+accepts OpenRouter "${given[OPENROUTER_API_KEY]}" https://openrouter.ai/api/v1/key ||
+  echo 'Continuing without a working fallback provider.' >&2
+semantic=1
 accepts Cloudflare "${given[CLOUDFLARE_API_TOKEN]}" \
   "https://api.cloudflare.com/client/v4/accounts/${given[CLOUDFLARE_ACCOUNT_ID]}/ai/v1/embeddings" \
-  --header 'Content-Type: application/json' --data '{"model":"@cf/baai/bge-m3","input":["lua"]}'
+  --header 'Content-Type: application/json' --data '{"model":"@cf/baai/bge-m3","input":["lua"]}' ||
+  { semantic=0; echo 'Continuing with keyword search only.' >&2; }
 voice=0
 if [[ -n ${given[VIENEU_TOKEN]:-} && ${given[VIENEU_URL]:-} == https://* ]]; then
   # A sleeping Space needs a few minutes to wake.
@@ -68,8 +71,8 @@ files=$(setting COMPOSE_FILE)
 [[ :$files: == *:compose.ai.yaml:* ]] || files+=:compose.ai.yaml
 put COMPOSE_FILE "$files"
 put CLOUDFLARE_ACCOUNT_ID "${given[CLOUDFLARE_ACCOUNT_ID]}"
-put AGRIDO_SEMANTIC_ENABLED 1
-put AGRIDO_CHATBOT_SEMANTIC_ENABLED 1
+put AGRIDO_SEMANTIC_ENABLED $semantic
+put AGRIDO_CHATBOT_SEMANTIC_ENABLED $semantic
 if (( voice )); then
   put AGRIDO_TTS_ADAPTER vieneu
   put VIENEU_URL "${given[VIENEU_URL]%/}"
