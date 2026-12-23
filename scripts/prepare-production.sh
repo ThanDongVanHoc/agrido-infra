@@ -47,10 +47,17 @@ fi
 
 AGRIDO_SECRETS_DIR="$secrets" AGRIDO_AUDIO_DIR="$data/audio" AGRIDO_RAW_DIR="$data/raw" bash "$repo/scripts/provision-vps.sh"
 install -m 0644 "$repo/compose.yaml" "$root/compose.yaml"
-compose() { docker compose -p agrido-production --env-file "$envfile" --env-file "$release" -f "$root/compose.yaml" "$@"; }
+files=(-f "$root/compose.yaml")
+proxy_services=()
+if [[ -f "$repo/compose.source-proxies.yaml" ]]; then
+  install -m 0644 "$repo/compose.source-proxies.yaml" "$root/compose.source-proxies.yaml"
+  files+=(-f "$root/compose.source-proxies.yaml")
+  proxy_services=(source-open-meteo source-nchmf source-world-bank source-farm-news)
+fi
+compose() { docker compose -p agrido-production --env-file "$envfile" --env-file "$release" "${files[@]}" "$@"; }
 compose config --quiet
 compose up -d --wait --wait-timeout 120 postgres redis
 compose run --rm -T --pull never migrator
-compose up -d --pull never --wait --wait-timeout 180 api worker web
+compose up -d --pull never --wait --wait-timeout 180 api worker web "${proxy_services[@]}"
 install -m 0600 "$release" "$root/.release.env"
 echo 'Production containers are ready on private networks.'

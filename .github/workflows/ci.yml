@@ -1,7 +1,7 @@
 name: Infrastructure CI
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, 'codex/**']
   pull_request:
 permissions: { contents: read }
 jobs:
