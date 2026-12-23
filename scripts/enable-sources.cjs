@@ -8,7 +8,6 @@ const {
   connectorReadiness,
 } = require('/app/dist/src/modules/ingestion/adapters/source-capabilities.js');
 
-const label = 'deployment';
 const finished = ['SUCCEEDED', 'FAILED', 'PARTIAL', 'CANCELLED'];
 
 async function main() {
@@ -21,6 +20,26 @@ async function main() {
         orderBy: { slug: 'asc' },
       })
     ).filter(({ connectorKey }) => connectorPolicy(connectorKey));
+    // Sources only switch on after a complete preview from the last seven days.
+    const enable = async ({ id, name }) => {
+      const { lockVersion } = await db.source.findUniqueOrThrow({ where: { id } });
+      try {
+        await store.patch(id, { id: null }, { expectedVersion: lockVersion, isEnabled: true });
+      } catch (error) {
+        if (error.code === 'CONFLICT') return false;
+        throw error;
+      }
+      await db.auditEvent.create({
+        data: {
+          actorLabel: 'deployment',
+          action: 'ingestion.source_enabled',
+          entityType: 'Source',
+          entityId: id,
+        },
+      });
+      console.log(name + ': on');
+      return true;
+    };
     const waiting = [];
     for (const source of paused) {
       const { ready, code } = await connectorReadiness(source.connectorKey);
@@ -28,6 +47,7 @@ async function main() {
         console.log(source.name + ': ' + code);
         continue;
       }
+      if (await enable(source)) continue;
       const run = await db.$transaction((tx) =>
         store.createRun(tx, source, 'deployment-' + randomUUID(), 'PREVIEW', 'MANUAL'),
       );
@@ -40,27 +60,10 @@ async function main() {
         const job = await db.jobRun.findUniqueOrThrow({ where: { id: entry.jobId } });
         if (!finished.includes(job.status)) continue;
         waiting.splice(waiting.indexOf(entry), 1);
-        if (job.status !== 'SUCCEEDED') {
+        if (job.status !== 'SUCCEEDED')
           console.log(entry.source.name + ': ' + (job.errorCode ?? job.status));
-          continue;
-        }
-        const { lockVersion } = await db.source.findUniqueOrThrow({
-          where: { id: entry.source.id },
-        });
-        await store.patch(
-          entry.source.id,
-          { id: null },
-          { expectedVersion: lockVersion, isEnabled: true },
-        );
-        await db.auditEvent.create({
-          data: {
-            actorLabel: label,
-            action: 'ingestion.source_enabled',
-            entityType: 'Source',
-            entityId: entry.source.id,
-          },
-        });
-        console.log(entry.source.name + ': on');
+        else if (!(await enable(entry.source)))
+          console.log(entry.source.name + ': some items were unreadable, left paused');
       }
     }
     for (const { source } of waiting) console.log(source.name + ': still checking, left paused');
