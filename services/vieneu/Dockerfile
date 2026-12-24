@@ -15,8 +15,11 @@ WORKDIR /opt/vieneu
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
+# int8 needs a quarter of the memory and a CPU with VNNI, otherwise the voice is distorted.
+ARG VIENEU_PRECISION=fp32
+ENV VIENEU_PRECISION=$VIENEU_PRECISION
 USER tts
-RUN python -c "from vieneu import Vieneu; Vieneu(mode='v3turbo', backend='onnx', precision='fp32')"
+RUN python -c "from vieneu import Vieneu; Vieneu(mode='v3turbo', backend='onnx', precision='$VIENEU_PRECISION')"
 COPY server.py ./
 EXPOSE 8000
 CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--limit-concurrency", "8", "--no-access-log"]

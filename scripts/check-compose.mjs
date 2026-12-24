@@ -30,4 +30,8 @@ assert.deepEqual(Object.keys(ai.services.api.networks), ['ai_egress']);
 const single = parse(readFileSync('compose.single-vm.yaml', 'utf8'));
 assert.equal(single.services.studio.ports, undefined);
 assert.equal(single.services.studio.network_mode, 'service:web');
+const voice = readFileSync('compose.local-voice.yaml', 'utf8').replace('!reset ', '');
+assert.deepEqual(Object.keys(parse(voice).services), ['vieneu']);
+assert.equal(parse(voice).services.vieneu.ports, undefined);
+assert.ok(parse(voice).services.vieneu.mem_limit);
 console.log('Compose ownership, health and exposure checks passed');

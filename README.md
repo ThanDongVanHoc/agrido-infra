@@ -50,10 +50,9 @@ và kiểm thử, còn môi trường cần chạy đều dùng container CPU ri
 
 VieNeu-TTS v3 Turbo chạy ONNX trên CPU Linux trong container `vieneu`. Worker
 gọi HTTP qua mạng Docker riêng `tts_net`. Image tải model công khai lúc build
-và chạy offline sau đó. Một lần thử với 2.000 ký tự dùng khoảng 5,2 GiB RAM
-ở đỉnh. Compose đặt giới hạn 2 vCPU và 7 GiB RAM. VPS AgriDo hiện có
-khoảng 4 GiB RAM dùng chung, vì vậy dùng một Linux host riêng với ít nhất
-8 GiB RAM cho container CPU, hoặc chỉ bật profile khi hệ thống được nâng cấp.
+và chạy offline sau đó. Compose đặt giới hạn 2 vCPU và 7 GiB RAM cho bản đầy
+đủ (fp32). VPS 4 GiB RAM dùng bản nén int8 với `compose.local-voice.yaml`, xem
+[hướng dẫn](docs/SINGLE_VM.vi.md#giọng-đọc-trên-máy-chủ).
 
 Với máy đã đủ RAM để chạy cả worker và VieNeu, build và kiểm tra service
 trước khi bật adapter. Giữ các file Compose bổ sung của môi trường nếu có.

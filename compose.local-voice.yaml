@@ -1,0 +1,15 @@
+# Reads articles aloud on this machine, so recordings do not depend on a daily GPU quota.
+# Build the image with VIENEU_PRECISION=int8. It peaks at 0.9 GB of memory and needs a CPU with
+# VNNI; without it the voice is distorted. Check: grep -o '[a-z0-9_]*vnni' /proc/cpuinfo
+services:
+  vieneu:
+    image: ${VIENEU_IMAGE:?Set VIENEU_IMAGE}
+    profiles: !reset []
+    environment:
+      VIENEU_THREADS: '2'
+    # The website and the database always come first.
+    cpus: 1.5
+    cpu_shares: 256
+    mem_limit: 1100m
+    # Never swap: a restart is better than a disk too busy to serve readers.
+    memswap_limit: 1100m
