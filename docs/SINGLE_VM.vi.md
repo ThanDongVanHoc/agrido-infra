@@ -47,6 +47,10 @@ docker compose exec -T api node - < scripts/enable-sources.cjs
 
 Mỗi nguồn được thu thập thử trước. Nguồn không phản hồi vẫn ở trạng thái tạm dừng và có thể bật sau trong trang quản trị.
 
+## Tự đăng bài
+
+Đặt `AGRIDO_AUTO_PUBLISH=1` trong `.env` rồi chạy `docker compose up -d worker`. Worker tự viết lại tin báo kèm nguồn, đăng bài đã qua đối chiếu, thu âm ba giọng và ghép bản tin sáng, chiều. Đặt `0` để mọi bài chờ biên tập viên duyệt. `AGRIDO_AUTO_NEWS_DAILY` giới hạn số tin báo mỗi ngày (mặc định 30).
+
 ## Sao lưu
 
 `backup-local.sh` giữ bảy bản gần nhất trong `/var/backups/agrido/local`. Bật lịch hằng ngày:
@@ -57,4 +61,4 @@ sudo cp systemd/agrido-local-backup.* /etc/systemd/system/
 sudo systemctl enable --now agrido-local-backup.timer
 ```
 
-Bản sao trên cùng máy không bảo vệ khi mất máy. Dùng `backup.sh` với restic cho bản ngoài máy. Kiểm tra bản sao bằng `scripts/rehearse-restore.sh <thư-mục-bản-sao>`.
+Mỗi bản gồm `db.dump`, `published/` (bản ghi âm, dùng liên kết cứng nên không tốn thêm chỗ) và `settings.env`. Bản sao trên cùng máy không bảo vệ khi mất máy. Dùng `backup.sh` với restic cho bản ngoài máy. Kiểm tra bản sao bằng `scripts/rehearse-restore.sh <thư-mục-bản-sao>`.

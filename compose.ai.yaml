@@ -33,6 +33,7 @@ services:
     environment:
       <<: *ai
       AGRIDO_AUTO_DRAFT: '${AGRIDO_AUTO_DRAFT:-1}'
+      AGRIDO_AUTO_NEWS_DAILY: '${AGRIDO_AUTO_NEWS_DAILY:-30}'
     secrets: [groq_api_key, openrouter_api_key, cloudflare_api_token]
 
 networks:
