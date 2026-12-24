@@ -51,6 +51,24 @@ Mỗi nguồn được thu thập thử trước. Nguồn không phản hồi v�
 
 Đặt `AGRIDO_AUTO_PUBLISH=1` trong `.env` rồi chạy `docker compose up -d worker`. Worker tự viết lại tin báo kèm nguồn, đăng bài đã qua đối chiếu, thu âm ba giọng và ghép bản tin sáng, chiều. Đặt `0` để mọi bài chờ biên tập viên duyệt. `AGRIDO_AUTO_NEWS_DAILY` giới hạn số tin báo mỗi ngày (mặc định 30).
 
+## Giọng đọc trên máy chủ
+
+Space ZeroGPU miễn phí chỉ đủ khoảng một giờ audio mỗi ngày. Bản nén int8 chạy ngay trên VPS 2 vCPU, 4 GB RAM: đỉnh 0,9 GB RAM, đọc nhanh hơn thời gian thực (28 giây audio mất 19 giây). CPU cần VNNI, kiểm tra bằng `grep -o '[a-z0-9_]*vnni' /proc/cpuinfo`.
+
+```sh
+docker build --build-arg VIENEU_PRECISION=int8 -t agrido-vieneu:3.7.1-int8 services/vieneu
+```
+
+Trong `.env`, thêm `:compose.local-voice.yaml` vào cuối `COMPOSE_FILE` và đặt:
+
+```dotenv
+VIENEU_IMAGE=agrido-vieneu:3.7.1-int8
+VIENEU_URL=http://vieneu:8000
+VIENEU_TRANSPORT=wav
+```
+
+Chạy `docker compose up -d --wait vieneu api worker`. Để quay lại Space, bỏ tệp khỏi `COMPOSE_FILE` rồi đặt lại `VIENEU_URL` và `VIENEU_TRANSPORT=gradio`.
+
 ## Sao lưu
 
 `backup-local.sh` giữ bảy bản gần nhất trong `/var/backups/agrido/local`. Bật lịch hằng ngày:

@@ -6,6 +6,7 @@ from threading import Lock
 from typing import Annotated, Literal
 
 import numpy as np
+import onnxruntime as ort
 import soundfile as sf
 from fastapi import FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel, StringConstraints, ValidationError
@@ -17,6 +18,7 @@ VOICES = {"north": "Mai Anh", "central": "Ngọc Trân", "south": "Thùy Dung"}
 SAMPLE_RATE = 48_000
 MAX_BODY_BYTES = 24_000
 MAX_WAV_BYTES = 16 * 1024 * 1024
+FRAMES_PER_STEP = 25
 inference_lock = Lock()
 
 
@@ -25,10 +27,47 @@ class SpeechRequest(BaseModel):
     voice: Literal["north", "central", "south"]
 
 
+def use_little_memory(model: Vieneu):
+    """Turns a sentence into sound in short steps instead of all at once.
+
+    The result is the same. Decoding a whole sentence takes over 1 GB, the steps stay small.
+    """
+    engine = model.engine
+
+    def decode(frames: np.ndarray) -> np.ndarray:
+        state = engine._stream_new_state()
+        steps = range(0, len(frames), FRAMES_PER_STEP)
+        return np.concatenate(
+            [engine._stream_decode(frames[at : at + FRAMES_PER_STEP], state) for at in steps]
+        )
+
+    if engine.sess_codec_step is not None:
+        engine._decode_codes = decode
+        engine.sess_codec_dec = None
+    engine.denoiser = None  # Only for cloning a voice from a recording.
+
+
+def lean_session_options():
+    options = SessionOptions()
+    options.enable_cpu_mem_arena = False
+    options.enable_mem_pattern = False
+    return options
+
+
+SessionOptions = ort.SessionOptions
+ort.SessionOptions = lean_session_options
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.token = os.environ.get("VIENEU_TOKEN", "").strip()
-    model = Vieneu(mode="v3turbo", backend="onnx", precision="fp32")
+    model = Vieneu(
+        mode="v3turbo",
+        backend="onnx",
+        precision=os.environ.get("VIENEU_PRECISION", "fp32"),
+        threads=int(os.environ.get("VIENEU_THREADS", "0")),
+    )
+    use_little_memory(model)
     app.state.voices = {region: model.get_preset_voice(name) for region, name in VOICES.items()}
     app.state.model = model
     yield

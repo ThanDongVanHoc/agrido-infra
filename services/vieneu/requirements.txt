@@ -1,3 +1,4 @@
 vieneu==3.7.1
 fastapi==0.136.1
 uvicorn==0.46.0
+tokenizers==0.23.3
