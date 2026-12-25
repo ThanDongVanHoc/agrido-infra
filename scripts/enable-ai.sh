@@ -2,6 +2,7 @@
 # Turns on AI drafting, multi-source synthesis, the chatbot and semantic search.
 # Reads NAME=value lines on stdin so keys never appear in arguments, history or logs:
 #   GROQ_API_KEY, OPENROUTER_API_KEY, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
+#   optionally EDITOR_GROQ_API_KEY, so articles and the chatbot do not share one free quota,
 #   and optionally VIENEU_TOKEN with VIENEU_URL for natural Vietnamese voices.
 set -euo pipefail
 umask 077
@@ -12,7 +13,7 @@ flock -n 9 || { echo 'A deployment is running' >&2; exit 1; }
 declare -A given
 while IFS= read -r line || [[ -n $line ]]; do
   line=${line%$'\r'}
-  [[ $line =~ ^(GROQ_API_KEY|OPENROUTER_API_KEY|CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|VIENEU_TOKEN|VIENEU_URL)=(.*)$ ]] || continue
+  [[ $line =~ ^(GROQ_API_KEY|EDITOR_GROQ_API_KEY|OPENROUTER_API_KEY|CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|VIENEU_TOKEN|VIENEU_URL)=(.*)$ ]] || continue
   given[${BASH_REMATCH[1]}]=${BASH_REMATCH[2]}
 done
 for name in GROQ_API_KEY OPENROUTER_API_KEY CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
@@ -33,6 +34,9 @@ accepts(){
   echo "$label: ok"
 }
 accepts Groq "${given[GROQ_API_KEY]}" https://api.groq.com/openai/v1/models
+if [[ -n ${given[EDITOR_GROQ_API_KEY]:-} ]]; then
+  accepts 'Groq (editor)' "${given[EDITOR_GROQ_API_KEY]}" https://api.groq.com/openai/v1/models
+fi
 accepts OpenRouter "${given[OPENROUTER_API_KEY]}" https://openrouter.ai/api/v1/key ||
   echo 'Continuing without a working fallback provider.' >&2
 semantic=1
@@ -59,6 +63,7 @@ store(){
   mv "$temporary" "$providers/$1"
 }
 store groq_api_key "${given[GROQ_API_KEY]}"
+if [[ -n ${given[EDITOR_GROQ_API_KEY]:-} ]]; then store editor_groq_api_key "${given[EDITOR_GROQ_API_KEY]}"; fi
 store openrouter_api_key "${given[OPENROUTER_API_KEY]}"
 store cloudflare_api_token "${given[CLOUDFLARE_API_TOKEN]}"
 if (( voice )); then store vieneu_token "${given[VIENEU_TOKEN]}"; fi
@@ -71,6 +76,7 @@ files=$(setting COMPOSE_FILE)
 [[ :$files: == *:compose.ai.yaml:* ]] || files+=:compose.ai.yaml
 put COMPOSE_FILE "$files"
 put CLOUDFLARE_ACCOUNT_ID "${given[CLOUDFLARE_ACCOUNT_ID]}"
+if [[ -n ${given[EDITOR_GROQ_API_KEY]:-} ]]; then put AGRIDO_EDITOR_GROQ_KEY_NAME editor_groq_api_key; fi
 put AGRIDO_SEMANTIC_ENABLED $semantic
 put AGRIDO_CHATBOT_SEMANTIC_ENABLED $semantic
 if (( voice )); then

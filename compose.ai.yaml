@@ -20,13 +20,14 @@ x-ai: &ai
   AGRIDO_EMBEDDING_PROVIDER: cloudflare
   CLOUDFLARE_ACCOUNT_ID: '${CLOUDFLARE_ACCOUNT_ID:-}'
   GROQ_API_KEY_FILE: /run/secrets/groq_api_key
+  AGRIDO_EDITOR_GROQ_API_KEY_FILE: /run/secrets/editor_groq_api_key
   OPENROUTER_API_KEY_FILE: /run/secrets/openrouter_api_key
   CLOUDFLARE_API_TOKEN_FILE: /run/secrets/cloudflare_api_token
 
 services:
   api:
     environment: *ai
-    secrets: [groq_api_key, openrouter_api_key, cloudflare_api_token]
+    secrets: [groq_api_key, editor_groq_api_key, openrouter_api_key, cloudflare_api_token]
     networks:
       ai_egress: { gw_priority: 1 }
   worker:
@@ -34,7 +35,8 @@ services:
       <<: *ai
       AGRIDO_AUTO_DRAFT: '${AGRIDO_AUTO_DRAFT:-1}'
       AGRIDO_AUTO_NEWS_DAILY: '${AGRIDO_AUTO_NEWS_DAILY:-30}'
-    secrets: [groq_api_key, openrouter_api_key, cloudflare_api_token]
+      AGRIDO_AUTO_MERGE_DAILY: '${AGRIDO_AUTO_MERGE_DAILY:-5}'
+    secrets: [groq_api_key, editor_groq_api_key, openrouter_api_key, cloudflare_api_token]
 
 networks:
   ai_egress: {}
@@ -42,6 +44,9 @@ networks:
 secrets:
   groq_api_key:
     file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/providers/groq_api_key
+  # Writing and checking articles can use an account of their own. Without one they share the chatbot's.
+  editor_groq_api_key:
+    file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/providers/${AGRIDO_EDITOR_GROQ_KEY_NAME:-groq_api_key}
   openrouter_api_key:
     file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/providers/openrouter_api_key
   cloudflare_api_token:

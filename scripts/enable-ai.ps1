@@ -2,6 +2,7 @@
 # Keys are read from files, travel through SSH only, and are never printed.
 #   enable-ai.ps1 -HostName my-vps -KeyDir C:\keys -Root /opt/agrido-infra [-VieNeuUrl https://...]
 # KeyDir holds env (with CLOUDFLARE_ACCOUNT_ID), env.groq, env.openrouter and env.cloudflare.
+# An optional env.groq-editor gives articles an account of their own, apart from the chatbot.
 param(
   [Parameter(Mandatory)] [string] $HostName,
   [Parameter(Mandatory)] [string] $KeyDir,
@@ -28,6 +29,9 @@ $lines = @(
   'CLOUDFLARE_API_TOKEN=' + (Read-Key 'env.cloudflare')
   'CLOUDFLARE_ACCOUNT_ID=' + ($account -split '=', 2)[1].Trim().Trim('"', "'")
 )
+if (Test-Path -LiteralPath (Join-Path $KeyDir 'env.groq-editor')) {
+  $lines += 'EDITOR_GROQ_API_KEY=' + (Read-Key 'env.groq-editor')
+}
 if ($VieNeuUrl) {
   $secure = Read-Host 'VieNeu token (paste, or press Enter to skip)' -AsSecureString
   $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)

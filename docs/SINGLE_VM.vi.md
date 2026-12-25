@@ -38,6 +38,8 @@ powershell -ExecutionPolicy Bypass -File scripts\enable-ai.ps1 -HostName <ssh-ho
 
 Khóa đi qua SSH, được thử với từng nhà cung cấp trước khi lưu ở `providers/` với quyền `0400`. Nếu dịch vụ không khỏe lại, cấu hình cũ được khôi phục. Chạy lại lệnh khi đổi khóa.
 
+Đặt thêm tệp `env.groq-editor` trong thư mục khóa để phần biên tập dùng tài khoản Groq riêng. Khi thiếu tệp này, phần biên tập dùng chung `env.groq` với chatbot, hoặc giữ khóa riêng đã cài trước đó.
+
 ## Bật nguồn tin
 
 ```sh
@@ -49,7 +51,7 @@ Mỗi nguồn được thu thập thử trước. Nguồn không phản hồi v�
 
 ## Tự đăng bài
 
-Đặt `AGRIDO_AUTO_PUBLISH=1` trong `.env` rồi chạy `docker compose up -d worker`. Worker tự viết lại tin báo kèm nguồn, đăng bài đã qua đối chiếu, thu âm ba giọng và ghép bản tin sáng, chiều. Đặt `0` để mọi bài chờ biên tập viên duyệt. `AGRIDO_AUTO_NEWS_DAILY` giới hạn số tin báo mỗi ngày (mặc định 30).
+Đặt `AGRIDO_AUTO_PUBLISH=1` trong `.env` rồi chạy `docker compose up -d worker`. Worker tự viết lại tin báo kèm nguồn, đăng bài đã qua đối chiếu, thu âm ba giọng và ghép bản tin sáng, chiều. Đặt `0` để mọi bài chờ biên tập viên duyệt. `AGRIDO_AUTO_NEWS_DAILY` giới hạn số tin báo mỗi ngày (mặc định 30). `AGRIDO_AUTO_MERGE_DAILY` giới hạn số bài gộp từ nhiều báo (mặc định 5, đặt `0` để tắt); bài gộp luôn chờ biên tập viên duyệt.
 
 ## Giọng đọc trên máy chủ
 
