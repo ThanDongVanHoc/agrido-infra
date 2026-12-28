@@ -40,6 +40,12 @@ Khóa đi qua SSH, được thử với từng nhà cung cấp trước khi lưu
 
 Đặt thêm tệp `env.groq-editor` trong thư mục khóa để phần biên tập dùng tài khoản Groq riêng. Khi thiếu tệp này, phần biên tập dùng chung `env.groq` với chatbot, hoặc giữ khóa riêng đã cài trước đó.
 
+Đổi khóa Groq trên máy đang chạy: chép khóa mới rồi dán vào lệnh dưới đây (khóa không hiện ra màn hình). Khóa sai thì không có gì thay đổi, dịch vụ không lên thì khóa cũ được trả lại.
+
+```bash
+read -rsp 'Dán khóa Groq: ' k && printf '%s' "$k" | sudo bash scripts/replace-groq-key.sh; unset k
+```
+
 ## Bật nguồn tin
 
 ```sh
