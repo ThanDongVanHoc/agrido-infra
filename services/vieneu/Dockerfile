@@ -20,6 +20,8 @@ ARG VIENEU_PRECISION=fp32
 ENV VIENEU_PRECISION=$VIENEU_PRECISION
 USER tts
 RUN python -c "from vieneu import Vieneu; Vieneu(mode='v3turbo', backend='onnx', precision='$VIENEU_PRECISION')"
+# Two threads work here, so two pools of memory are enough.
+ENV MALLOC_ARENA_MAX=2
 COPY server.py ./
 EXPOSE 8000
 CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--limit-concurrency", "8", "--no-access-log"]

@@ -1,5 +1,5 @@
 # Listens and speaks on this machine: recordings never leave it, and articles do not depend on a
-# daily GPU quota. Build the voice with VIENEU_PRECISION=int8. It peaks at 0.9 GB of memory and
+# daily GPU quota. Build the voice with VIENEU_PRECISION=int8. It peaks at 0.8 GB of memory and
 # needs a CPU with VNNI; without it the voice is distorted.
 # Check: grep -o '[a-z0-9_]*vnni' /proc/cpuinfo
 services:
