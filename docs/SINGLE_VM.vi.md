@@ -81,23 +81,38 @@ Dự báo theo xã dùng Open-Meteo, cần `OPEN_METEO_ACCESS_MODE=non-commercia
 
 Đặt `AGRIDO_AUTO_PUBLISH=1` trong `.env` rồi chạy `docker compose up -d worker`. Worker tự viết lại tin báo kèm nguồn, đăng bài đã qua đối chiếu, thu âm ba giọng và ghép bản tin sáng, chiều. Đặt `0` để mọi bài chờ biên tập viên duyệt. `AGRIDO_AUTO_NEWS_DAILY` giới hạn số tin báo mỗi ngày (mặc định 30). `AGRIDO_AUTO_MERGE_DAILY` giới hạn số bài gộp từ nhiều báo (mặc định 5, đặt `0` để tắt); bài gộp luôn chờ biên tập viên duyệt.
 
-## Giọng đọc trên máy chủ
+## Nghe và đọc trên máy chủ
+
+Trợ lý nghe bằng một mô hình tiếng Việt mở chạy ngay trên VPS, nên đoạn ghi âm không rời khỏi máy và bị bỏ ngay sau khi thành chữ. Một câu mất khoảng 0,25 giây, 6 người nói cùng lúc mất khoảng 1,2 giây, tốn 250 MB RAM.
 
 Space ZeroGPU miễn phí chỉ đủ khoảng một giờ audio mỗi ngày. Bản nén int8 chạy ngay trên VPS 2 vCPU, 4 GB RAM: đỉnh 0,9 GB RAM, đọc nhanh hơn thời gian thực (28 giây audio mất 19 giây). CPU cần VNNI, kiểm tra bằng `grep -o '[a-z0-9_]*vnni' /proc/cpuinfo`.
 
 ```sh
-docker build --build-arg VIENEU_PRECISION=int8 -t agrido-vieneu:3.7.1-int8 services/vieneu
+docker build --build-arg VIENEU_PRECISION=int8 -t agrido-vieneu:3.7.1-talk1 services/vieneu
+docker build -t agrido-hearing:1 services/hearing
 ```
 
 Trong `.env`, thêm `:compose.local-voice.yaml` vào cuối `COMPOSE_FILE` và đặt:
 
 ```dotenv
-VIENEU_IMAGE=agrido-vieneu:3.7.1-int8
+VIENEU_IMAGE=agrido-vieneu:3.7.1-talk1
+HEARING_IMAGE=agrido-hearing:1
 VIENEU_URL=http://vieneu:8000
 VIENEU_TRANSPORT=wav
 ```
 
-Chạy `docker compose up -d --wait vieneu api worker`. Để quay lại Space, bỏ tệp khỏi `COMPOSE_FILE` rồi đặt lại `VIENEU_URL` và `VIENEU_TRANSPORT=gradio`.
+Chạy `docker compose up -d --wait hearing vieneu api worker`. Người đang trò chuyện luôn được đọc trước, việc thu âm bài báo tự dừng lại chờ. Đặt `AGRIDO_VOICE=0` rồi chạy `docker compose up -d api` để tắt nghe và nói; trợ lý vẫn dùng được bằng chữ. Để quay lại Space, bỏ tệp khỏi `COMPOSE_FILE` rồi đặt lại `VIENEU_URL` và `VIENEU_TRANSPORT=gradio`.
+
+## Thông báo về điện thoại
+
+```sh
+sudo bash scripts/enable-push.sh
+docker compose up -d api worker
+```
+
+Script tạo khóa ký thông báo ngay trên máy chủ và không hiện khóa ra. Giữ lại khóa này khi chuyển máy, vì đổi khóa thì mọi điện thoại phải bật thông báo lại. Bỏ `compose.push.yaml` khỏi `COMPOSE_FILE` để tắt.
+
+Hình ruộng nằm trong PostgreSQL nên được sao lưu cùng dữ liệu. `AGRIDO_PHOTOS_MB` (mặc định 150) giới hạn tổng dung lượng hình.
 
 ## Sao lưu
 

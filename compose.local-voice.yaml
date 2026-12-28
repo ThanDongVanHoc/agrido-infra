@@ -1,6 +1,7 @@
-# Reads articles aloud on this machine, so recordings do not depend on a daily GPU quota.
-# Build the image with VIENEU_PRECISION=int8. It peaks at 0.9 GB of memory and needs a CPU with
-# VNNI; without it the voice is distorted. Check: grep -o '[a-z0-9_]*vnni' /proc/cpuinfo
+# Listens and speaks on this machine: recordings never leave it, and articles do not depend on a
+# daily GPU quota. Build the voice with VIENEU_PRECISION=int8. It peaks at 0.9 GB of memory and
+# needs a CPU with VNNI; without it the voice is distorted.
+# Check: grep -o '[a-z0-9_]*vnni' /proc/cpuinfo
 services:
   vieneu:
     image: ${VIENEU_IMAGE:?Set VIENEU_IMAGE}
@@ -13,3 +14,42 @@ services:
     mem_limit: 1100m
     # Never swap: a restart is better than a disk too busy to serve readers.
     memswap_limit: 1100m
+
+  hearing:
+    image: ${HEARING_IMAGE:?Set HEARING_IMAGE}
+    init: true
+    networks: [tts_net]
+    read_only: true
+    tmpfs: [/tmp:size=16m]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    # A sentence takes a quarter of a second. Six at once need about 250 MB.
+    cpus: 1.5
+    mem_limit: 420m
+    memswap_limit: 420m
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+    restart: unless-stopped
+
+  api:
+    environment:
+      AGRIDO_VOICE: '${AGRIDO_VOICE:-1}'
+      HEARING_URL: http://hearing:8000
+      VIENEU_URL: '${VIENEU_URL:-http://vieneu:8000}'
+      VIENEU_TRANSPORT: '${VIENEU_TRANSPORT:-wav}'
+    networks:
+      tts_net: {}

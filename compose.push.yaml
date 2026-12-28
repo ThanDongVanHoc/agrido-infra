@@ -1,0 +1,15 @@
+# Notices on the phone. Add this file to COMPOSE_FILE only after scripts/enable-push.sh has made
+# the key. The worker sends; the API only tells phones the public half.
+services:
+  api:
+    environment:
+      AGRIDO_PUSH_KEY_FILE: /run/secrets/push_key
+    secrets: [push_key]
+  worker:
+    environment:
+      AGRIDO_PUSH_KEY_FILE: /run/secrets/push_key
+    secrets: [push_key]
+
+secrets:
+  push_key:
+    file: ${AGRIDO_SECRETS_DIR:?Set AGRIDO_SECRETS_DIR}/push_key

@@ -1,0 +1,5 @@
+sherpa-onnx==2.0.4
+fastapi==0.136.1
+uvicorn==0.46.0
+numpy==2.4.6
+av==19.1.0
