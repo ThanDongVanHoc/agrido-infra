@@ -49,6 +49,26 @@ docker compose exec -T api node - < scripts/enable-sources.cjs
 
 Mỗi nguồn được thu thập thử trước. Nguồn không phản hồi vẫn ở trạng thái tạm dừng và có thể bật sau trong trang quản trị.
 
+## Bản đồ ruộng
+
+Nền bản đồ là một tệp PMTiles cắt từ bản dựng OpenStreetMap của Protomaps, khoảng 330 MB, đặt ở `AGRIDO_MAP_DIR`. Caddy phục vụ thẳng tệp này ở `/map/`. Thiếu tệp thì web vẽ ranh giới tỉnh thay thế.
+
+```sh
+U=https://build.protomaps.com/<yyyymmdd>.pmtiles
+P="docker run --rm -v $PWD/map:/m protomaps/go-pmtiles"
+$P extract $U /m/near.pmtiles --bbox=95,3,120,26 --maxzoom=8
+$P extract $U /m/vn.pmtiles --region=/m/vietnam-region.json --minzoom=9 --maxzoom=14
+$P merge /m/near.pmtiles /m/vn.pmtiles /m/vietnam.pmtiles
+```
+
+Chép `vietnam.pmtiles` vào `AGRIDO_MAP_DIR`, rồi nạp danh sách xã và dữ liệu mẫu (chạy lại được):
+
+```sh
+docker compose run --rm -T migrator npm run db:market
+```
+
+Đặt `AGRIDO_MARKET_SAMPLES=0` rồi chạy `docker compose up -d api worker` để ẩn toàn bộ dữ liệu mẫu.
+
 ## Tự đăng bài
 
 Đặt `AGRIDO_AUTO_PUBLISH=1` trong `.env` rồi chạy `docker compose up -d worker`. Worker tự viết lại tin báo kèm nguồn, đăng bài đã qua đối chiếu, thu âm ba giọng và ghép bản tin sáng, chiều. Đặt `0` để mọi bài chờ biên tập viên duyệt. `AGRIDO_AUTO_NEWS_DAILY` giới hạn số tin báo mỗi ngày (mặc định 30). `AGRIDO_AUTO_MERGE_DAILY` giới hạn số bài gộp từ nhiều báo (mặc định 5, đặt `0` để tắt); bài gộp luôn chờ biên tập viên duyệt.
