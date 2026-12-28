@@ -77,7 +77,7 @@ docker compose run --rm -T migrator npm run db:market
 
 ## Trợ lý trò chuyện
 
-Đặt `AGRIDO_ASSISTANT=0` rồi chạy `docker compose up -d api` để tắt trợ lý; trang chủ tự về trang tin. Khi hết lượt AI trong ngày, trợ lý vẫn làm được các việc thường gặp bằng luật có sẵn. Giới hạn mỗi ngày: `AGRIDO_ASSISTANT_DAILY` (cả hệ thống, mặc định 3000), `AGRIDO_ASSISTANT_PERSON_DAILY` (mỗi người, 150), `AGRIDO_ASSISTANT_VISITOR_DAILY` (mỗi địa chỉ mạng chưa đăng nhập, 40).
+Đặt `AGRIDO_ASSISTANT=0` rồi chạy `docker compose up -d api` để tắt trợ lý; trang chủ tự về trang tin. Khi hết lượt AI trong ngày, trợ lý vẫn làm được các việc thường gặp bằng luật có sẵn. Giới hạn mỗi ngày: `AGRIDO_ASSISTANT_DAILY` (cả hệ thống, mặc định 3000), `AGRIDO_ASSISTANT_PERSON_DAILY` (mỗi người, 150), `AGRIDO_ASSISTANT_VISITOR_DAILY` (mỗi địa chỉ mạng chưa đăng nhập, 300, vì cả lớp học hay một nhà mạng dùng chung một địa chỉ).
 
 Worker tự đọc giá từ tin báo đã thu. Đặt `AGRIDO_PRICES=0` rồi chạy `docker compose up -d worker` để tắt.
 
