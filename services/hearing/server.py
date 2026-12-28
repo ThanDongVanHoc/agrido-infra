@@ -1,23 +1,30 @@
 """Turns a short recording into Vietnamese text on this machine. Nothing is stored or sent on."""
 
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+import ctypes
 from io import BytesIO
 import os
 from pathlib import Path
-from threading import BoundedSemaphore, Lock
+from threading import BoundedSemaphore
 
 import av
 import numpy as np
 import sherpa_onnx
 from fastapi import FastAPI, HTTPException, Request
-from starlette.concurrency import run_in_threadpool
 
 RATE = 16_000
 MAX_SECONDS = 31
 MAX_BODY_BYTES = 1_500_000
+# Memory grows with the length of what is heard at once, so a long recording is cut at quiet places.
+LONGEST_PIECE = 14
+SHORTEST_PIECE = 2
+STEP = RATE // 50
 here = Path(__file__).parent
 model_dir = Path(os.environ.get("HEARING_MODEL_DIR", here / "model"))
-one_at_a_time = Lock()
+# One thread: every further one would keep memory of its own.
+listening = ThreadPoolExecutor(1)
 places_in_line = BoundedSemaphore(6)
 
 
@@ -37,7 +44,7 @@ def load_model():
         modeling_unit="bpe",
         bpe_vocab=file("bpe.vocab"),
         hotwords_file=file("words.txt"),
-        hotwords_score=1.5,
+        hotwords_score=2.0,
     )
 
 
@@ -58,6 +65,34 @@ def samples_of(recording: bytes) -> np.ndarray:
     return np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32)
 
 
+def pieces_of(samples: np.ndarray):
+    longest = LONGEST_PIECE * RATE
+    while len(samples) > longest:
+        # What is left must be long enough to be heard as speech.
+        first, last = longest * 9 // 20, min(longest, len(samples) - SHORTEST_PIECE * RATE)
+        window = samples[first:last]
+        steps = window[: len(window) // STEP * STEP].reshape(-1, STEP)
+        loudness = np.convolve((steps**2).mean(1), np.ones(9) / 9, "same")
+        cut = first + int(loudness.argmin()) * STEP + STEP // 2
+        yield samples[:cut]
+        samples = samples[cut:]
+    yield samples
+
+
+def words_of(model, samples: np.ndarray) -> str:
+    stream = model.create_stream()
+    stream.accept_waveform(RATE, samples)
+    model.decode_stream(stream)
+    return stream.result.text
+
+
+def release_memory():
+    """Hands freed memory back to the machine. Only glibc has it, and that is what the image uses."""
+    trim = getattr(ctypes.CDLL(None), "malloc_trim", None) if os.name == "posix" else None
+    if trim:
+        trim(0)
+
+
 def text_of(app: FastAPI, recording: bytes) -> dict:
     try:
         samples = samples_of(recording)
@@ -73,11 +108,9 @@ def text_of(app: FastAPI, recording: bytes) -> dict:
     if peak < 0.003:
         return {"text": "", "seconds": seconds}
     samples = samples * min(20.0, 0.7 / peak)
-    with one_at_a_time:
-        stream = app.state.model.create_stream()
-        stream.accept_waveform(RATE, samples)
-        app.state.model.decode_stream(stream)
-    return {"text": " ".join(stream.result.text.lower().split()), "seconds": seconds}
+    text = " ".join(words_of(app.state.model, piece) for piece in pieces_of(samples))
+    release_memory()
+    return {"text": " ".join(text.lower().split()), "seconds": seconds}
 
 
 @asynccontextmanager
@@ -104,6 +137,7 @@ async def text(request: Request):
     if not places_in_line.acquire(blocking=False):
         raise HTTPException(503, "Busy")
     try:
-        return await run_in_threadpool(text_of, request.app, bytes(body))
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(listening, text_of, request.app, bytes(body))
     finally:
         places_in_line.release()

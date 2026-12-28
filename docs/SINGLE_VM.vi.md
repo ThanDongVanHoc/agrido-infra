@@ -95,14 +95,14 @@ Space ZeroGPU miễn phí chỉ đủ khoảng một giờ audio mỗi ngày. B�
 
 ```sh
 docker build --build-arg VIENEU_PRECISION=int8 -t agrido-vieneu:3.7.1-talk1 services/vieneu
-docker build -t agrido-hearing:1 services/hearing
+docker build -t agrido-hearing:2 services/hearing
 ```
 
 Trong `.env`, thêm `:compose.local-voice.yaml` vào cuối `COMPOSE_FILE` và đặt:
 
 ```dotenv
 VIENEU_IMAGE=agrido-vieneu:3.7.1-talk1
-HEARING_IMAGE=agrido-hearing:1
+HEARING_IMAGE=agrido-hearing:2
 VIENEU_URL=http://vieneu:8000
 VIENEU_TRANSPORT=wav
 ```
