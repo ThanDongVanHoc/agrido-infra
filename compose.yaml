@@ -22,6 +22,7 @@ services:
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ${AGRIDO_AUDIO_DIR:?Set AGRIDO_AUDIO_DIR}/published:/srv/audio/published:ro
+      - ${AGRIDO_MAP_DIR:-/srv/agrido-data/map}:/srv/map:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
@@ -73,6 +74,7 @@ services:
       AGRIDO_SERVICE: api
       AGRIDO_SUMMARY_ADAPTER: '${AGRIDO_SUMMARY_ADAPTER:-}'
       AGRIDO_TTS_ADAPTER: '${AGRIDO_TTS_ADAPTER:-}'
+      AGRIDO_MARKET_SAMPLES: '${AGRIDO_MARKET_SAMPLES:-1}'
       VIENEU_VOICE: '${VIENEU_VOICE:-north}'
       INGEST_APPROVED_CONNECTORS: '${INGEST_APPROVED_CONNECTORS:-}'
       TRUST_PROXY_HOPS: '1'
@@ -132,6 +134,7 @@ services:
       INGEST_APPROVED_CONNECTORS: '${INGEST_APPROVED_CONNECTORS:-}'
       AGRIDO_SUMMARY_ADAPTER: '${AGRIDO_SUMMARY_ADAPTER:-}'
       AGRIDO_TTS_ADAPTER: '${AGRIDO_TTS_ADAPTER:-}'
+      AGRIDO_MARKET_SAMPLES: '${AGRIDO_MARKET_SAMPLES:-1}'
       VIENEU_VOICE: '${VIENEU_VOICE:-north}'
       VIENEU_URL: '${VIENEU_URL:-http://vieneu:8000}'
       VIENEU_TRANSPORT: '${VIENEU_TRANSPORT:-wav}'
@@ -188,7 +191,13 @@ services:
     environment:
       HF_HUB_OFFLINE: '1'
     healthcheck:
-      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()"]
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()",
+        ]
       interval: 15s
       timeout: 5s
       retries: 5

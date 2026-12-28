@@ -16,6 +16,13 @@
         file_server
     }
 
+    # The street map: one PMTiles file that phones read piece by piece with range requests.
+    handle_path /map/* {
+        root * /srv/map
+        header Cache-Control "public, max-age=604800"
+        file_server
+    }
+
     handle /api/* {
         reverse_proxy api:4000
     }
