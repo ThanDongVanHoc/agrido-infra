@@ -1,8 +1,12 @@
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager, contextmanager, nullcontext
+import ctypes
 from hmac import compare_digest
 from io import BytesIO
 import os
 from threading import Event, Lock, local
+from time import monotonic
 from typing import Annotated, Literal
 
 import numpy as np
@@ -10,7 +14,6 @@ import onnxruntime as ort
 import soundfile as sf
 from fastapi import FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel, StringConstraints, ValidationError
-from starlette.concurrency import run_in_threadpool
 from vieneu import Vieneu
 
 
@@ -21,6 +24,8 @@ MAX_WAV_BYTES = 16 * 1024 * 1024
 FRAMES_PER_STEP = 25
 SMALL_RATE = 24_000
 MAX_TALKERS = 4
+# A phone uses its own voice after four seconds, so a sentence that has waited this long is given up.
+MAX_WAIT_SECONDS = 5
 
 
 class Turns:
@@ -31,38 +36,36 @@ class Turns:
         self.quiet.set()
         self.counting = Lock()
         self.talkers = 0
-        self.talk = Lock()
-        self.reading = Lock()
-        self.current = local()
+        self.thread = local()
 
     @contextmanager
-    def take(self, urgent: bool):
-        if not urgent:
-            with self.reading:
-                yield
-            return
+    def talk(self):
         with self.counting:
             if self.talkers >= MAX_TALKERS:
                 raise HTTPException(503, "Busy")
             self.talkers += 1
             self.quiet.clear()
         try:
-            with self.talk:
-                self.current.urgent = True
-                yield
+            yield
         finally:
-            self.current.urgent = False
             with self.counting:
                 self.talkers -= 1
                 if not self.talkers:
                     self.quiet.set()
 
+    def talks(self):
+        self.thread.urgent = True
+
     def give_way(self):
-        if not getattr(self.current, "urgent", False):
+        if not getattr(self.thread, "urgent", False):
             self.quiet.wait()
 
 
 turns = Turns()
+# One thread each. Every further thread would keep memory of its own, and a few of them together
+# with an article take more than the container has.
+talking = ThreadPoolExecutor(1, initializer=turns.talks)
+reading = ThreadPoolExecutor(1)
 
 
 class SpeechRequest(BaseModel):
@@ -143,9 +146,17 @@ def health():
     return {"status": "ready", "model": "vieneu-v3-turbo", "voices": list(VOICES)}
 
 
-def generate(app: FastAPI, speech: SpeechRequest) -> bytes:
-    with turns.take(speech.urgent):
-        samples = app.state.model.infer(speech.text, voice=app.state.voices[speech.voice])
+def release_memory():
+    """Hands freed memory back to the machine. Only glibc has it, and that is what the image uses."""
+    trim = getattr(ctypes.CDLL(None), "malloc_trim", None) if os.name == "posix" else None
+    if trim:
+        trim(0)
+
+
+def generate(app: FastAPI, speech: SpeechRequest, asked: float) -> bytes:
+    if speech.urgent and monotonic() - asked > MAX_WAIT_SECONDS:
+        raise HTTPException(503, "Busy")
+    samples = app.state.model.infer(speech.text, voice=app.state.voices[speech.voice])
     if samples.ndim != 1 or not samples.size or not np.isfinite(samples).all():
         raise HTTPException(502, "Invalid audio returned by model")
     if samples.size * 2 + 44 > MAX_WAV_BYTES:
@@ -179,6 +190,13 @@ async def speech(request: Request):
     except ValidationError:
         raise HTTPException(422, "Provide text and a supported voice") from None
 
-    sound = await run_in_threadpool(generate, request.app, speech_request)
+    loop = asyncio.get_running_loop()
+    job = (request.app, speech_request, monotonic())
+    if speech_request.urgent:
+        with turns.talk():
+            sound = await loop.run_in_executor(talking, generate, *job)
+    else:
+        sound = await loop.run_in_executor(reading, generate, *job)
+    release_memory()
     media_type = "audio/mpeg" if speech_request.format == "mp3" else "audio/wav"
     return Response(sound, media_type=media_type, headers={"Cache-Control": "no-store"})
