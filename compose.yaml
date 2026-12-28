@@ -274,7 +274,8 @@ services:
     networks: [data_net]
     depends_on:
       postgres: { condition: service_healthy }
-    mem_limit: 384m
+    # Loading the communes and example fields peaks at about 450 MB.
+    mem_limit: 768m
     cpus: 0.5
     pids_limit: 256
     logging: *default-logging
