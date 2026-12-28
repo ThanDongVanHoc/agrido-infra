@@ -35,10 +35,10 @@ services:
       timeout: 5s
       retries: 5
       start_period: 40s
-    # A sentence takes a quarter of a second. Six at once need about 250 MB.
+    # A sentence takes a quarter of a second. Long recordings, one after the other, hold about 310 MB.
     cpus: 1.5
-    mem_limit: 420m
-    memswap_limit: 420m
+    mem_limit: 480m
+    memswap_limit: 480m
     pids_limit: 64
     logging:
       driver: json-file

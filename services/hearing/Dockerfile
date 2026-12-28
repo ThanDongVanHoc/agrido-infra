@@ -6,6 +6,7 @@ RUN python prepare.py /ready
 
 FROM python:3.12-slim-bookworm
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MALLOC_ARENA_MAX=2 \
     HEARING_MODEL_DIR=/opt/hearing/model
 RUN useradd --create-home --uid 10002 hearing
 WORKDIR /opt/hearing
