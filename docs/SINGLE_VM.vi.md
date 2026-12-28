@@ -69,6 +69,14 @@ docker compose run --rm -T migrator npm run db:market
 
 Đặt `AGRIDO_MARKET_SAMPLES=0` rồi chạy `docker compose up -d api worker` để ẩn toàn bộ dữ liệu mẫu.
 
+## Trợ lý trò chuyện
+
+Đặt `AGRIDO_ASSISTANT=0` rồi chạy `docker compose up -d api` để tắt trợ lý; trang chủ tự về trang tin. Khi hết lượt AI trong ngày, trợ lý vẫn làm được các việc thường gặp bằng luật có sẵn. Giới hạn mỗi ngày: `AGRIDO_ASSISTANT_DAILY` (cả hệ thống, mặc định 3000), `AGRIDO_ASSISTANT_PERSON_DAILY` (mỗi người, 150), `AGRIDO_ASSISTANT_VISITOR_DAILY` (mỗi địa chỉ mạng chưa đăng nhập, 40).
+
+Worker tự đọc giá từ tin báo đã thu. Đặt `AGRIDO_PRICES=0` rồi chạy `docker compose up -d worker` để tắt.
+
+Dự báo theo xã dùng Open-Meteo, cần `OPEN_METEO_ACCESS_MODE=non-commercial` (hoặc `customer` khi đã mua gói).
+
 ## Tự đăng bài
 
 Đặt `AGRIDO_AUTO_PUBLISH=1` trong `.env` rồi chạy `docker compose up -d worker`. Worker tự viết lại tin báo kèm nguồn, đăng bài đã qua đối chiếu, thu âm ba giọng và ghép bản tin sáng, chiều. Đặt `0` để mọi bài chờ biên tập viên duyệt. `AGRIDO_AUTO_NEWS_DAILY` giới hạn số tin báo mỗi ngày (mặc định 30). `AGRIDO_AUTO_MERGE_DAILY` giới hạn số bài gộp từ nhiều báo (mặc định 5, đặt `0` để tắt); bài gộp luôn chờ biên tập viên duyệt.
