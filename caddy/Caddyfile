@@ -1,4 +1,23 @@
-{$AGRIDO_DOMAIN} {
+# Looks an address up every few seconds instead of for every connection, and lets a crowd wait for a
+# moment instead of turning it away. The same wait hides the seconds in which a release restarts a server.
+(to) {
+    reverse_proxy {
+        dynamic a {
+            name {args[0]}
+            port {args[1]}
+            refresh 5s
+        }
+        lb_try_duration 20s
+        lb_try_interval 250ms
+        transport http {
+            dial_timeout 5s
+            keepalive_idle_conns_per_host 128
+            max_conns_per_host 128
+        }
+    }
+}
+
+(app) {
     encode zstd gzip
 
     header {
@@ -24,10 +43,49 @@
     }
 
     handle /api/* {
-        reverse_proxy api:4000
+        import to api 4000
+    }
+
+    # Files that never change under the same name. The web server puts them here when it starts,
+    # already compressed, so a crowd opening the site for the first time costs next to nothing.
+    @still {
+        path /_next/static/* /fonts/* /images/*
+        file {
+            root /srv/static
+        }
+    }
+    handle @still {
+        root * /srv/static
+        header /_next/static/* Cache-Control "public, max-age=31536000, immutable"
+        header /fonts/* Cache-Control "public, max-age=2592000"
+        header /images/* Cache-Control "public, max-age=604800"
+        file_server {
+            precompressed br gzip
+        }
     }
 
     handle {
-        reverse_proxy web:3000
+        import to web 3000
     }
+}
+
+{$AGRIDO_DOMAIN} {
+    import app
+}
+
+# Other names of the same site: www and any earlier address.
+{$AGRIDO_OTHER_DOMAINS:http://other.localhost} {
+    # Visitors move to the main address. A phone that is signed in here stays, because its sign-in
+    # does not travel, and it is the phone that approves the same number on the main address.
+    @visitor {
+        header Sec-Fetch-Mode navigate
+        not header_regexp Cookie (^|;\s*)agrido_session=
+    }
+    redir @visitor https://{$AGRIDO_DOMAIN}{uri}
+
+    # The API accepts one origin. Only this site's own requests are renamed, never a stranger's.
+    @own header Origin https://{host}
+    request_header @own Origin https://{$AGRIDO_DOMAIN}
+
+    import app
 }

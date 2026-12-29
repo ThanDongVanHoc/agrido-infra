@@ -9,12 +9,16 @@ x-logging: &default-logging
       labels: 'com.docker.compose.project,com.docker.compose.service',
     }
 
+# Limits on CPU are far above the usual need, so that a crowd can use what is idle. When everybody
+# wants it at once, cpu_shares decides who goes first: visitors (1024 and more) before
+# background work and the voice (256).
 services:
   caddy:
     image: caddy:2.10
     init: true
     environment:
       AGRIDO_DOMAIN: ${AGRIDO_DOMAIN:?Set AGRIDO_DOMAIN}
+      AGRIDO_OTHER_DOMAINS: ${AGRIDO_OTHER_DOMAINS:-http://other.localhost}
     ports:
       - '${AGRIDO_HTTP_BIND:-80}:80'
       - '${AGRIDO_HTTPS_BIND:-443}:443'
@@ -23,13 +27,15 @@ services:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ${AGRIDO_AUDIO_DIR:?Set AGRIDO_AUDIO_DIR}/published:/srv/audio/published:ro
       - ${AGRIDO_MAP_DIR:-/srv/agrido-data/map}:/srv/map:ro
+      - web_static:/srv/static:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
       web: { condition: service_healthy }
       api: { condition: service_healthy }
-    mem_limit: 128m
-    cpus: 0.25
+    mem_limit: 160m
+    cpus: 1.0
+    cpu_shares: 2048
     pids_limit: 128
     logging: *default-logging
     restart: unless-stopped
@@ -40,7 +46,10 @@ services:
     environment:
       API_INTERNAL_URL: http://api:4000
       AGRIDO_PASSWORD_RECOVERY: '${AGRIDO_PASSWORD_RECOVERY:-1}'
-    networks: [app_net]
+    # It fetches the photos of the newspapers and makes them small.
+    networks: [app_net, web_egress]
+    volumes:
+      - web_static:/srv/static
     healthcheck:
       test:
         [
@@ -54,7 +63,7 @@ services:
       retries: 5
       start_period: 30s
     mem_limit: 384m
-    cpus: 0.5
+    cpus: 1.5
     pids_limit: 256
     logging: *default-logging
     restart: unless-stopped
@@ -113,7 +122,7 @@ services:
       retries: 5
       start_period: 30s
     mem_limit: 512m
-    cpus: 0.75
+    cpus: 1.5
     pids_limit: 256
     logging: *default-logging
     restart: unless-stopped
@@ -183,6 +192,8 @@ services:
       start_period: 30s
     mem_limit: 640m
     cpus: 0.75
+    # Work in the background goes on when nobody is waiting.
+    cpu_shares: 256
     pids_limit: 256
     logging: *default-logging
     restart: unless-stopped
@@ -230,7 +241,7 @@ services:
       timeout: 5s
       retries: 10
     mem_limit: 768m
-    cpus: 0.5
+    cpus: 1.0
     pids_limit: 256
     logging: *default-logging
     restart: unless-stopped
@@ -262,7 +273,7 @@ services:
       timeout: 5s
       retries: 10
     mem_limit: 256m
-    cpus: 0.25
+    cpus: 0.5
     pids_limit: 128
     logging: *default-logging
     restart: unless-stopped
@@ -290,6 +301,7 @@ services:
 
 networks:
   edge_net: {}
+  web_egress: {}
   app_net: { internal: true }
   data_net: { internal: true }
   tts_net: { internal: true }
@@ -300,6 +312,7 @@ volumes:
   redis_data: {}
   caddy_data: {}
   caddy_config: {}
+  web_static: {}
 
 secrets:
   postgres_password:
