@@ -9,7 +9,7 @@ const { services, volumes } = parse(readFileSync('compose.yaml', 'utf8'));
 test('a crowd waits for a moment instead of being turned away', () => {
   // Every way to a server goes through the one that remembers addresses and queues.
   assert.equal(caddy.match(/reverse_proxy/g).length, 1);
-  assert.match(caddy, /dynamic a \{[^}]*refresh 5s/);
+  assert.match(caddy, /dynamic a \{[\s\S]*?refresh 5s/);
   assert.match(caddy, /lb_try_duration 20s/);
   assert.match(caddy, /import to api 4000/);
 });
