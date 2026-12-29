@@ -46,6 +46,8 @@ services:
     environment:
       API_INTERNAL_URL: http://api:4000
       AGRIDO_PASSWORD_RECOVERY: '${AGRIDO_PASSWORD_RECOVERY:-1}'
+      # Making photos small left holes in memory: a peak of 237 MB without this, 156 MB with it.
+      MALLOC_ARENA_MAX: '1'
     # It fetches the photos of the newspapers and makes them small.
     networks: [app_net, web_egress]
     volumes:
